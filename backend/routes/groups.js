@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const pool = require("../db");
 const requireAuth = require("../middleware/auth");
 const { signInvite } = require("../invite-signature");
+const { removeBlob } = require("../storage");
 
 const INVITE_ROLES = ["admin", "member", "read-only"];
 
@@ -128,21 +129,52 @@ router.get("/:id", async (req, res) => {
   }
 });
 
+
 router.delete("/:id", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
     if (me.role !== "owner") {
-      return res
-        .status(403)
-        .json({ error: "Only the owner can delete the group" });
+      return res.status(403).json({ error: "Only the owner can delete the group" });
     }
-
-    await pool.query("DELETE FROM `groups` WHERE id = ?", [req.params.id]);
-    res.status(204).end();
   } catch (err) {
     console.error(err);
+    return res.status(500).json({ error: "Server error" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [files] = await conn.query(
+      "SELECT id, owner_id AS ownerId, size FROM files WHERE group_id = ? FOR UPDATE",
+      [req.params.id],
+    );
+
+    
+    await conn.query("DELETE FROM `groups` WHERE id = ?", [req.params.id]);
+
+    
+    const freed = {};
+    for (const f of files) {
+      freed[f.ownerId] = (freed[f.ownerId] || 0) + Number(f.size);
+    }
+    for (const [ownerId, bytes] of Object.entries(freed)) {
+      await conn.query(
+        "UPDATE users SET storage_used = storage_used - ? WHERE id = ?",
+        [bytes, ownerId],
+      );
+    }
+    await conn.commit();
+
+    for (const f of files) await removeBlob(f.id);
+    res.status(204).end();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
     res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
   }
 });
 

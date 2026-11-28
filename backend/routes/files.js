@@ -1,27 +1,42 @@
 const express = require("express");
 const crypto = require("crypto");
 const fs = require("fs");
-const path = require("path");
 const multer = require("multer");
 const pool = require("../db");
 const requireAuth = require("../middleware/auth");
+const { UPLOAD_DIR, blobPath, removeBlob } = require("../storage");
+const { getMembership } = require("./groups");
 
 const router = express.Router();
 router.use(requireAuth);
 
-const { UPLOAD_DIR, blobPath, removeBlob } = require("../storage");
-
 const upload = multer({
   dest: UPLOAD_DIR,
-  limits: { fileSize: 100 * 1024 * 1024 },
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100 MB
 });
 
 function isString(value, max) {
   return typeof value === "string" && value.length > 0 && value.length <= max;
 }
-const FILE_COLUMNS = `id, folder_id AS folderId, encrypted_name AS encryptedName,
-  mime_type AS mimeType, size, iv, encrypted_key AS encryptedKey, sha256,
-  created_at AS createdAt`;
+
+const FILE_COLUMNS = `f.id, f.folder_id AS folderId, f.group_id AS groupId,
+  f.owner_id AS ownerId, f.encrypted_name AS encryptedName, f.mime_type AS mimeType,
+  f.size, f.iv, f.encrypted_key AS encryptedKey, f.sha256, f.created_at AS createdAt`;
+
+
+async function findAccessibleFile(fileId, userId, conn = pool) {
+  const [rows] = await conn.query(
+    `SELECT ${FILE_COLUMNS}, m.role AS myGroupRole
+     FROM files f
+     LEFT JOIN group_members m
+       ON m.group_id = f.group_id AND m.user_id = ? AND m.status = 'active'
+     WHERE f.id = ?
+       AND ((f.group_id IS NULL AND f.owner_id = ?) OR m.user_id IS NOT NULL)`,
+    [userId, fileId, userId],
+  );
+  return rows[0] || null;
+}
+
 
 router.post("/", upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Missing file" });
@@ -32,6 +47,7 @@ router.post("/", upload.single("file"), async (req, res) => {
     return res.status(status).json({ error });
   };
 
+  
   let meta;
   try {
     meta = JSON.parse(req.body.metadata);
@@ -41,12 +57,8 @@ router.post("/", upload.single("file"), async (req, res) => {
   if (!meta || typeof meta !== "object") return fail(400, "Invalid metadata");
 
   const {
-    encryptedName,
-    folderId = null,
-    mimeType,
-    iv,
-    encryptedKey,
-    sha256,
+    encryptedName, folderId = null, groupId = null,
+    mimeType, iv, encryptedKey, sha256,
   } = meta;
   if (
     !isString(encryptedName, 2048) ||
@@ -54,12 +66,25 @@ router.post("/", upload.single("file"), async (req, res) => {
     !isString(iv, 64) ||
     !isString(encryptedKey, 4096) ||
     !/^[0-9a-f]{64}$/.test(sha256) ||
-    (folderId !== null && typeof folderId !== "string")
+    (folderId !== null && typeof folderId !== "string") ||
+    (groupId !== null && typeof groupId !== "string")
   ) {
     return fail(400, "Invalid metadata");
   }
+  if (folderId && groupId) {
+    return fail(400, "A file can't be in a folder and a group at the same time");
+  }
 
+  
   try {
+    if (groupId) {
+      const me = await getMembership(groupId, req.userId);
+      if (!me) return fail(404, "Group not found");
+      if (me.status !== "active" || me.role === "read-only") {
+        return fail(403, "You can't upload to this group");
+      }
+    }
+
     const bytes = await fs.promises.readFile(tempPath);
     const actual = crypto.createHash("sha256").update(bytes).digest("hex");
     if (actual !== sha256) return fail(400, "Hash mismatch");
@@ -68,6 +93,7 @@ router.post("/", upload.single("file"), async (req, res) => {
     return fail(500, "Server error");
   }
 
+  
   const id = "fi_" + crypto.randomBytes(6).toString("hex");
   const size = req.file.size;
   const conn = await pool.getConnection();
@@ -86,6 +112,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       }
     }
 
+    
     const [quota] = await conn.query(
       `UPDATE users SET storage_used = storage_used + ?
        WHERE id = ? AND storage_used + ? <= storage_limit`,
@@ -97,33 +124,17 @@ router.post("/", upload.single("file"), async (req, res) => {
     }
 
     await conn.query(
-      `INSERT INTO files (id, owner_id, folder_id, encrypted_name, mime_type, size, iv, encrypted_key, sha256)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        req.userId,
-        folderId,
-        encryptedName,
-        mimeType,
-        size,
-        iv,
-        encryptedKey,
-        sha256,
-      ],
+      `INSERT INTO files (id, owner_id, folder_id, group_id, encrypted_name, mime_type, size, iv, encrypted_key, sha256)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, req.userId, folderId, groupId, encryptedName, mimeType, size, iv, encryptedKey, sha256],
     );
 
     await fs.promises.rename(tempPath, blobPath(id));
     await conn.commit();
 
     res.status(201).json({
-      id,
-      folderId,
-      encryptedName,
-      mimeType,
-      size,
-      iv,
-      encryptedKey,
-      sha256,
+      id, folderId, groupId, ownerId: req.userId,
+      encryptedName, mimeType, size, iv, encryptedKey, sha256,
       createdAt: new Date().toISOString(),
     });
   } catch (err) {
@@ -135,26 +146,45 @@ router.post("/", upload.single("file"), async (req, res) => {
   }
 });
 
+
 router.get("/", async (req, res) => {
   const folderId = req.query.folderId || null;
-  if (folderId !== null && typeof folderId !== "string") {
-    return res.status(400).json({ error: "Invalid folderId" });
+  const groupId = req.query.groupId || null;
+  if (
+    (folderId !== null && typeof folderId !== "string") ||
+    (groupId !== null && typeof groupId !== "string") ||
+    (folderId && groupId)
+  ) {
+    return res.status(400).json({ error: "Invalid folderId or groupId" });
   }
 
   try {
+    
+    if (groupId) {
+      const me = await getMembership(groupId, req.userId);
+      if (!me) return res.status(404).json({ error: "Group not found" });
+      if (me.status !== "active") {
+        return res.status(403).json({ error: "You don't have the group key yet" });
+      }
+      const [rows] = await pool.query(
+        `SELECT ${FILE_COLUMNS} FROM files f WHERE f.group_id = ? ORDER BY f.created_at`,
+        [groupId],
+      );
+      return res.json(rows);
+    }
+
+    
     if (folderId) {
       const [folder] = await pool.query(
         "SELECT id FROM folders WHERE id = ? AND owner_id = ?",
         [folderId, req.userId],
       );
-      if (!folder[0])
-        return res.status(404).json({ error: "Folder not found" });
+      if (!folder[0]) return res.status(404).json({ error: "Folder not found" });
     }
-
     const [rows] = await pool.query(
-      `SELECT ${FILE_COLUMNS} FROM files
-       WHERE owner_id = ? AND folder_id <=> ?
-       ORDER BY created_at`,
+      `SELECT ${FILE_COLUMNS} FROM files f
+       WHERE f.owner_id = ? AND f.group_id IS NULL AND f.folder_id <=> ?
+       ORDER BY f.created_at`,
       [req.userId, folderId],
     );
     res.json(rows);
@@ -164,59 +194,72 @@ router.get("/", async (req, res) => {
   }
 });
 
+
 router.get("/:id", async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT ${FILE_COLUMNS} FROM files WHERE id = ? AND owner_id = ?`,
-      [req.params.id, req.userId],
-    );
-    if (!rows[0]) return res.status(404).json({ error: "File not found" });
-    res.json(rows[0]);
+    const found = await findAccessibleFile(req.params.id, req.userId);
+    if (!found) return res.status(404).json({ error: "File not found" });
+    const { myGroupRole, ...file } = found; // internal detail, not part of the response
+    res.json(file);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
   }
 });
+
 
 router.get("/:id/content", async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      "SELECT id FROM files WHERE id = ? AND owner_id = ?",
-      [req.params.id, req.userId],
-    );
-    if (!rows[0]) return res.status(404).json({ error: "File not found" });
+    const file = await findAccessibleFile(req.params.id, req.userId);
+    if (!file) return res.status(404).json({ error: "File not found" });
 
     res.set("Content-Type", "application/octet-stream");
     res.set("X-Content-Type-Options", "nosniff");
-    res.sendFile(blobPath(rows[0].id));
+    res.sendFile(blobPath(file.id));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
   }
 });
+
 
 router.delete("/:id", async (req, res) => {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
-    const [rows] = await conn.query(
-      "SELECT id, size FROM files WHERE id = ? AND owner_id = ? FOR UPDATE",
-      [req.params.id, req.userId],
-    );
-    if (!rows[0]) {
+    const file = await findAccessibleFile(req.params.id, req.userId, conn);
+    if (!file) {
       await conn.rollback();
       return res.status(404).json({ error: "File not found" });
     }
 
-    await conn.query("DELETE FROM files WHERE id = ?", [rows[0].id]);
+    
+    const canDelete =
+      file.groupId === null ||
+      file.ownerId === req.userId ||
+      file.myGroupRole === "owner" ||
+      file.myGroupRole === "admin";
+    if (!canDelete) {
+      await conn.rollback();
+      return res.status(403).json({ error: "You can't delete this file" });
+    }
+
+    
+    const [deleted] = await conn.query("DELETE FROM files WHERE id = ?", [file.id]);
+    if (deleted.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    
     await conn.query(
       "UPDATE users SET storage_used = storage_used - ? WHERE id = ?",
-      [rows[0].size, req.userId],
+      [file.size, file.ownerId],
     );
     await conn.commit();
 
-    await removeBlob(rows[0].id); // only after the DB is updated
+    await removeBlob(file.id);
     res.status(204).end();
   } catch (err) {
     await conn.rollback().catch(() => {});
@@ -226,4 +269,5 @@ router.delete("/:id", async (req, res) => {
     conn.release();
   }
 });
+
 module.exports = router;
