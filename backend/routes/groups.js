@@ -13,7 +13,6 @@ function isString(value, max) {
   return typeof value === "string" && value.length > 0 && value.length <= max;
 }
 
-
 async function getMembership(groupId, userId) {
   const [rows] = await pool.query(
     "SELECT role, status FROM group_members WHERE group_id = ? AND user_id = ?",
@@ -22,11 +21,20 @@ async function getMembership(groupId, userId) {
   return rows[0] || null;
 }
 
+function canManage(actor, target) {
+  if (actor.status !== "active") return false; // no key yet, can't manage others
+  if (target.role === "owner") return false;   // nobody touches the owner
+  if (actor.role === "owner") return true;
+  if (actor.role === "admin") return target.role === "member" || target.role === "read-only";
+  return false;
+}
 
 router.post("/", async (req, res) => {
   const { encryptedName, encryptedGroupKey } = req.body;
   if (!isString(encryptedName, 2048) || !isString(encryptedGroupKey, 4096)) {
-    return res.status(400).json({ error: "Invalid encryptedName or encryptedGroupKey" });
+    return res
+      .status(400)
+      .json({ error: "Invalid encryptedName or encryptedGroupKey" });
   }
 
   const id = "g_" + crypto.randomBytes(6).toString("hex");
@@ -37,7 +45,7 @@ router.post("/", async (req, res) => {
       "INSERT INTO `groups` (id, owner_id, encrypted_name) VALUES (?, ?, ?)",
       [id, req.userId, encryptedName],
     );
-    
+
     await conn.query(
       `INSERT INTO group_members (group_id, user_id, role, status, encrypted_group_key)
        VALUES (?, ?, 'owner', 'active', ?)`,
@@ -63,7 +71,6 @@ router.post("/", async (req, res) => {
   }
 });
 
-
 router.get("/", async (req, res) => {
   try {
     const [rows] = await pool.query(
@@ -83,7 +90,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-
 router.get("/:id", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
@@ -96,7 +102,8 @@ router.get("/:id", async (req, res) => {
       [req.params.id],
     );
     const [members] = await pool.query(
-      `SELECT u.id AS userId, u.name, m.role, m.status, m.joined_at AS joinedAt
+      `SELECT u.id AS userId, u.name, u.public_key AS publicKey,
+              m.role, m.status, m.joined_at AS joinedAt
        FROM group_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.group_id = ?
@@ -112,7 +119,7 @@ router.get("/:id", async (req, res) => {
       ...groupRows[0],
       myRole: me.role,
       myStatus: me.status,
-      encryptedGroupKey: mine[0].encryptedGroupKey, 
+      encryptedGroupKey: mine[0].encryptedGroupKey,
       members,
     });
   } catch (err) {
@@ -121,13 +128,14 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-
 router.delete("/:id", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
     if (me.role !== "owner") {
-      return res.status(403).json({ error: "Only the owner can delete the group" });
+      return res
+        .status(403)
+        .json({ error: "Only the owner can delete the group" });
     }
 
     await pool.query("DELETE FROM `groups` WHERE id = ?", [req.params.id]);
@@ -137,7 +145,6 @@ router.delete("/:id", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-
 
 router.post("/:id/invites", async (req, res) => {
   const { email, role } = req.body;
@@ -149,7 +156,9 @@ router.post("/:id/invites", async (req, res) => {
     const me = await getMembership(req.params.id, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
     if (me.role !== "owner" && me.role !== "admin") {
-      return res.status(403).json({ error: "Only owners and admins can invite" });
+      return res
+        .status(403)
+        .json({ error: "Only owners and admins can invite" });
     }
 
     const id = "inv_" + crypto.randomBytes(8).toString("hex");
@@ -161,7 +170,12 @@ router.post("/:id/invites", async (req, res) => {
       [id, req.params.id, req.userId, normalizedEmail, role],
     );
 
-    const signature = signInvite({ id, groupId: req.params.id, email: normalizedEmail, role });
+    const signature = signInvite({
+      id,
+      groupId: req.params.id,
+      email: normalizedEmail,
+      role,
+    });
     const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
 
     res.status(201).json({
@@ -176,4 +190,97 @@ router.post("/:id/invites", async (req, res) => {
   }
 });
 
+
+router.patch("/:id/members/:userId", async (req, res) => {
+  const { role, encryptedGroupKey } = req.body;
+  if (role === undefined && encryptedGroupKey === undefined) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+  if (role !== undefined && !INVITE_ROLES.includes(role)) {
+    return res.status(400).json({ error: "Invalid role" });
+  }
+  if (encryptedGroupKey !== undefined && !isString(encryptedGroupKey, 4096)) {
+    return res.status(400).json({ error: "Invalid encryptedGroupKey" });
+  }
+
+  const groupId = req.params.id;
+  const userId = req.params.userId;
+
+  try {
+    const me = await getMembership(groupId, req.userId);
+    if (!me) return res.status(404).json({ error: "Group not found" });
+    if ((me.role !== "owner" && me.role !== "admin") || me.status !== "active") {
+      return res.status(403).json({ error: "Only active owners and admins can manage members" });
+    }
+
+    const target = await getMembership(groupId, userId);
+    if (!target) return res.status(404).json({ error: "Member not found" });
+
+    
+    if (role !== undefined) {
+      if (!canManage(me, target)) {
+        return res.status(403).json({ error: "You can't change this member's role" });
+      }
+      if (role === "admin" && me.role !== "owner") {
+        return res.status(403).json({ error: "Only the owner can make admins" });
+      }
+    }
+    if (encryptedGroupKey !== undefined && target.status !== "pending_key") {
+      return res.status(409).json({ error: "Member already has the group key" });
+    }
+
+    
+    if (role !== undefined) {
+      await pool.query(
+        "UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?",
+        [role, groupId, userId],
+      );
+    }
+    if (encryptedGroupKey !== undefined) {
+      await pool.query(
+        `UPDATE group_members SET encrypted_group_key = ?, status = 'active'
+         WHERE group_id = ? AND user_id = ?`,
+        [encryptedGroupKey, groupId, userId],
+      );
+    }
+
+    const updated = await getMembership(groupId, userId);
+    res.json({ userId, role: updated.role, status: updated.status });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+
+router.delete("/:id/members/:userId", async (req, res) => {
+  const groupId = req.params.id;
+  const userId = req.params.userId;
+
+  try {
+    const me = await getMembership(groupId, req.userId);
+    if (!me) return res.status(404).json({ error: "Group not found" });
+
+    const leaving = userId === req.userId;
+    const target = leaving ? me : await getMembership(groupId, userId);
+    if (!target) return res.status(404).json({ error: "Member not found" });
+
+    if (leaving) {
+      if (me.role === "owner") {
+        return res.status(403).json({ error: "The owner can't leave. Delete the group instead" });
+      }
+    } else if (!canManage(me, target)) {
+      return res.status(403).json({ error: "You can't remove this member" });
+    }
+
+    await pool.query(
+      "DELETE FROM group_members WHERE group_id = ? AND user_id = ?",
+      [groupId, userId],
+    );
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 module.exports = { router, getMembership };
