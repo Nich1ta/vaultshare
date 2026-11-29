@@ -4,6 +4,7 @@ const { promisify } = require("util");
 const pool = require("../db");
 const jwt = require("jsonwebtoken");
 const requireAuth = require("../middleware/auth");
+const { loginLimiter, registerLimiter } = require("../middleware/rate-limit");
 
 const router = express.Router();
 const scrypt = promisify(crypto.scrypt);
@@ -29,7 +30,7 @@ const DUMMY_HASH =
   ":" +
   crypto.randomBytes(64).toString("hex");
 
-router.post("/register", async (req, res) => {
+router.post("/register", registerLimiter, async (req, res) => {
   const { name, email, loginKey, publicKey, encryptedPrivateKey, keySalt } =
     req.body;
 
@@ -59,14 +60,12 @@ router.post("/register", async (req, res) => {
       ],
     );
 
-    res
-      .status(201)
-      .json({
-        id,
-        name,
-        email: normalizedEmail,
-        createdAt: new Date().toISOString(),
-      });
+    res.status(201).json({
+      id,
+      name,
+      email: normalizedEmail,
+      createdAt: new Date().toISOString(),
+    });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
       return res.status(409).json({ error: "Email already registered" });
@@ -76,7 +75,7 @@ router.post("/register", async (req, res) => {
   }
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
   const { email, loginKey } = req.body;
 
   if (!isString(email, loginKey)) {
@@ -85,10 +84,10 @@ router.post("/login", async (req, res) => {
   const normalizedEmail = email.trim().toLowerCase();
 
   try {
-       const [rows] = await pool.query(
+    const [rows] = await pool.query(
       `SELECT id, name, email, login_key_hash, public_key, encrypted_private_key, key_salt
        FROM users WHERE email = ?`,
-      [normalizedEmail],  
+      [normalizedEmail],
     );
     const user = rows[0];
 

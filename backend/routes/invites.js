@@ -6,7 +6,6 @@ const { verifyInvite } = require("../invite-signature");
 const router = express.Router();
 router.use(requireAuth);
 
-
 router.post("/:id/accept", async (req, res) => {
   const { signature } = req.body;
   if (typeof signature !== "string" || signature.length === 0) {
@@ -17,7 +16,6 @@ router.post("/:id/accept", async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    
     const [rows] = await conn.query(
       `SELECT id, group_id AS groupId, email, role, used_at AS usedAt,
               expires_at < NOW() AS expired
@@ -26,7 +24,6 @@ router.post("/:id/accept", async (req, res) => {
     );
     const invite = rows[0];
 
-    
     if (!invite || !verifyInvite(invite, signature)) {
       await conn.rollback();
       return res.status(400).json({ error: "Invalid invite" });
@@ -36,11 +33,14 @@ router.post("/:id/accept", async (req, res) => {
       return res.status(410).json({ error: "Invite expired or already used" });
     }
 
-    
-    const [users] = await conn.query("SELECT email FROM users WHERE id = ?", [req.userId]);
+    const [users] = await conn.query("SELECT email FROM users WHERE id = ?", [
+      req.userId,
+    ]);
     if (!users[0] || users[0].email !== invite.email) {
       await conn.rollback();
-      return res.status(403).json({ error: "This invite is for another account" });
+      return res
+        .status(403)
+        .json({ error: "This invite is for another account" });
     }
 
     const [existing] = await conn.query(
@@ -52,16 +52,21 @@ router.post("/:id/accept", async (req, res) => {
       return res.status(409).json({ error: "Already a member" });
     }
 
-    
     await conn.query(
       `INSERT INTO group_members (group_id, user_id, role, status)
        VALUES (?, ?, ?, 'pending_key')`,
       [invite.groupId, req.userId, invite.role],
     );
-    await conn.query("UPDATE invites SET used_at = NOW() WHERE id = ?", [invite.id]);
+    await conn.query("UPDATE invites SET used_at = NOW() WHERE id = ?", [
+      invite.id,
+    ]);
     await conn.commit();
 
-    res.json({ groupId: invite.groupId, role: invite.role, status: "pending_key" });
+    res.json({
+      groupId: invite.groupId,
+      role: invite.role,
+      status: "pending_key",
+    });
   } catch (err) {
     await conn.rollback().catch(() => {});
     console.error(err);
