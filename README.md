@@ -8,24 +8,28 @@ VaultShare is a web application for storing personal files and sharing them with
 
 ---
 
-## Planned features
+## Features
 
 ### Personal vault
 
-- Drag & drop upload with progress bar
-- Folders, tags and favorites
+- Encrypted upload and download, with an integrity check (SHA-256) on every file
+- Folders and subfolders, encrypted tags, moving and renaming files
+- Search by name, tag and date (in the browser, since names and tags are encrypted)
 - In-browser preview of PDFs and images
-- Search by name, tag and date
-- Optional expiry dates on documents, with reminders
+- Storage quota (10 GB per user)
+- Account recovery with a single-use recovery key
 
 ### Groups
 
-- Group creation and invite links
+- Group creation, with invite links that are signed, personal, single-use and expire after 7 days
 - Roles: owner, admin, member, read-only
-- Shared folders and real-time group activity
+- Shared files, encrypted with a group key that the server never sees
+- The group key is rotated when a member leaves or is removed
+- Group activity log
 
-### External sharing
+### Future work
 
+- Optional expiry dates on documents, with reminders
 - Time-limited links to a single file, for people without an account
 
 ---
@@ -88,14 +92,29 @@ vaultshare/
 
 - [x] Idea and initial design
 - [x] HTML and CSS interface mockups
-- [x] Data model and REST API design
-- [ ] Encryption prototype with the Web Crypto API
-- [x] Backend: authentication and folders
-- [ ] Backend: file upload and download
-- [ ] End-to-end file encryption
+- [x] Requirements, data model and REST API design
+- [x] Backend: authentication, recovery key, rate limiting
+- [x] Backend: folders, encrypted file upload and download, tags
+- [x] Backend: groups, signed invites, roles, group files, activity log
+- [x] Backend: group key rotation when a member leaves
 - [ ] React frontend
-- [ ] Groups, invites and group keys
-- [ ] Extensions: key rotation, time-limited links, dashboard
+- [ ] Web Crypto module: key derivation, key pairs, AES-GCM file encryption
+- [ ] Final report and security documentation
+- [ ] Future work: expiry reminders, public share links
+
+## Running locally
+
+Requirements: Node.js 20+ and MySQL 8+.
+
+```bash
+cd backend
+cp .env.example .env        # fill in the database password and generate the secrets
+npm install
+mysql -u root -p vaultshare < db/schema.sql
+npm run dev                 # API on http://localhost:5678/api
+```
+
+Generate each secret (`JWT_SECRET`, `INVITE_SECRET`) with `openssl rand -base64 48`.
 
 ## Related projects
 

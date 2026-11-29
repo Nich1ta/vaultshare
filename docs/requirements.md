@@ -6,11 +6,13 @@ and the qualities it must have (non-functional requirements).
 ## Functional requirements
 
 ### Account
+
 - FR1. The user can register with name, email and password.
 - FR2. The user can log in and log out.
 - FR3. After registration, the user receives a recovery key to restore access to their files if they forget the password.
 
 ### Personal vault
+
 - FR4. The user can upload files to their personal vault.
 - FR5. The user can download and preview their files (PDF and images).
 - FR6. The user can create folders and move files between them.
@@ -20,6 +22,7 @@ and the qualities it must have (non-functional requirements).
 - FR10. The user can see how much storage they are using out of their limit.
 
 ### Groups
+
 - FR11. The user can create a group and becomes its owner.
 - FR12. An owner or admin can invite new members with an invite link.
 - FR13. An owner or admin can change a member's role (owner, admin, member, read-only) and remove members.
@@ -27,11 +30,13 @@ and the qualities it must have (non-functional requirements).
 - FR15. Members can see the group's activity: uploads, new members, removals and role changes.
 
 ### Sharing
+
 - FR16. The user can create a time-limited link to share a single file with someone who has no account.
 
 ## Non-functional requirements
 
 ### Security
+
 - NFR1. Files are encrypted in the browser before upload; the server never receives them in plain text.
 - NFR2. File names, folder names and group names are encrypted too.
 - NFR3. Login passwords are stored only as salted hashes.
@@ -42,14 +47,19 @@ and the qualities it must have (non-functional requirements).
 - NFR8. Repeated failed login attempts are limited (rate limiting).
 
 ### Usability
+
 - NFR9. The interface works on desktop browsers and on small laptop screens.
 - NFR10. Encryption happens automatically: the user never has to manage keys by hand.
 
 ### Other
+
 - NFR11. Each user has a storage limit (10 GB by default).
 - NFR12. Cryptography uses only standard algorithms from the Web Crypto API; no algorithm is implemented from scratch.
 
 ## Priorities
 
-- **Core (required for the exam):** FR1, FR2, FR4–FR8, FR10–FR14, NFR1–NFR8, NFR11, NFR12
-- **Optional (if time allows):** FR3, FR9, FR15, FR16
+- **Core (required for the exam):** FR1–FR8, FR10–FR15, NFR1–NFR12
+- **Future work (not planned for the exam):** FR9 (expiry reminders), FR16 (public share links)
+
+FR5 (preview) and FR7 (search by name, tag and date) run in the browser, because names and tags
+are encrypted and the server can't read them.
