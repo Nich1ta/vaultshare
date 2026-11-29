@@ -2,6 +2,7 @@ const express = require("express");
 const pool = require("../db");
 const requireAuth = require("../middleware/auth");
 const { verifyInvite } = require("../invite-signature");
+const { logActivity } = require("../activity");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -60,6 +61,13 @@ router.post("/:id/accept", async (req, res) => {
     await conn.query("UPDATE invites SET used_at = NOW() WHERE id = ?", [
       invite.id,
     ]);
+    await logActivity(
+      invite.groupId,
+      req.userId,
+      "member_joined",
+      { role: invite.role },
+      conn,
+    );
     await conn.commit();
 
     res.json({

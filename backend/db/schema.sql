@@ -84,3 +84,25 @@ CREATE TABLE IF NOT EXISTS files (
     FOREIGN KEY (folder_id) REFERENCES folders (id) ON DELETE CASCADE,
     FOREIGN KEY (group_id) REFERENCES `groups` (id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS activity (
+    id VARCHAR(20) PRIMARY KEY,
+    group_id VARCHAR(20) NOT NULL,
+    actor_id VARCHAR(20) NULL,
+    action ENUM(
+        'group_created',
+        'member_joined',
+        'member_left',
+        'member_removed',
+        'role_changed',
+        'key_sent',
+        'key_rotated',
+        'file_uploaded',
+        'file_deleted'
+    ) NOT NULL,
+    details JSON NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    FOREIGN KEY (group_id) REFERENCES `groups` (id) ON DELETE CASCADE,
+    FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE SET NULL,
+    INDEX (group_id, created_at)
+);

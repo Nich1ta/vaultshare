@@ -6,6 +6,7 @@ const pool = require("../db");
 const requireAuth = require("../middleware/auth");
 const { UPLOAD_DIR, blobPath, removeBlob } = require("../storage");
 const { getMembership } = require("./groups");
+const { logActivity } = require("../activity");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -170,6 +171,16 @@ router.post("/", upload.single("file"), async (req, res) => {
         sha256,
       ],
     );
+
+    if (groupId) {
+      await logActivity(
+        groupId,
+        req.userId,
+        "file_uploaded",
+        { fileId: id },
+        conn,
+      );
+    }
 
     await fs.promises.rename(tempPath, blobPath(id));
     await conn.commit();
@@ -369,6 +380,15 @@ router.delete("/:id", async (req, res) => {
       "UPDATE users SET storage_used = storage_used - ? WHERE id = ?",
       [file.size, file.ownerId],
     );
+    if (file.groupId) {
+      await logActivity(
+        file.groupId,
+        req.userId,
+        "file_deleted",
+        { fileId: file.id },
+        conn,
+      );
+    }
     await conn.commit();
 
     await removeBlob(file.id);

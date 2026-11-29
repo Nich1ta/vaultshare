@@ -4,6 +4,7 @@ const pool = require("../db");
 const requireAuth = require("../middleware/auth");
 const { signInvite } = require("../invite-signature");
 const { removeBlob } = require("../storage");
+const { logActivity } = require("../activity");
 
 const INVITE_ROLES = ["admin", "member", "read-only"];
 
@@ -59,6 +60,7 @@ router.post("/", async (req, res) => {
        VALUES (?, ?, 'owner', 'active', ?)`,
       [id, req.userId, encryptedGroupKey],
     );
+    await logActivity(id, req.userId, "group_created", null, conn);
     await conn.commit();
 
     res.status(201).json({
@@ -281,6 +283,10 @@ router.patch("/:id/members/:userId", async (req, res) => {
         "UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?",
         [role, groupId, userId],
       );
+      await logActivity(groupId, req.userId, "role_changed", {
+        targetUserId: userId,
+        role,
+      });
     }
     if (encryptedGroupKey !== undefined) {
       await pool.query(
@@ -288,6 +294,9 @@ router.patch("/:id/members/:userId", async (req, res) => {
          WHERE group_id = ? AND user_id = ?`,
         [encryptedGroupKey, groupId, userId],
       );
+      await logActivity(groupId, req.userId, "key_sent", {
+        targetUserId: userId,
+      });
     }
 
     const updated = await getMembership(groupId, userId);
@@ -331,6 +340,12 @@ router.delete("/:id/members/:userId", async (req, res) => {
         [groupId],
       );
     }
+    await logActivity(
+      groupId,
+      req.userId,
+      leaving ? "member_left" : "member_removed",
+      leaving ? null : { targetUserId: userId },
+    );
     res.status(204).end();
   } catch (err) {
     console.error(err);
@@ -342,10 +357,16 @@ router.put("/:id/keys", async (req, res) => {
   const { keyVersion, memberKeys, fileKeys } = req.body || {};
   if (
     !Number.isInteger(keyVersion) ||
-    !Array.isArray(memberKeys) || memberKeys.length > 1000 ||
-    !Array.isArray(fileKeys) || fileKeys.length > 10000 ||
-    !memberKeys.every((k) => k && isString(k.userId, 20) && isString(k.encryptedGroupKey, 4096)) ||
-    !fileKeys.every((k) => k && isString(k.fileId, 20) && isString(k.encryptedKey, 4096))
+    !Array.isArray(memberKeys) ||
+    memberKeys.length > 1000 ||
+    !Array.isArray(fileKeys) ||
+    fileKeys.length > 10000 ||
+    !memberKeys.every(
+      (k) => k && isString(k.userId, 20) && isString(k.encryptedGroupKey, 4096),
+    ) ||
+    !fileKeys.every(
+      (k) => k && isString(k.fileId, 20) && isString(k.encryptedKey, 4096),
+    )
   ) {
     return res.status(400).json({ error: "Invalid rotation data" });
   }
@@ -354,8 +375,13 @@ router.put("/:id/keys", async (req, res) => {
   try {
     const me = await getMembership(groupId, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
-    if ((me.role !== "owner" && me.role !== "admin") || me.status !== "active") {
-      return res.status(403).json({ error: "Only active owners and admins can rotate the key" });
+    if (
+      (me.role !== "owner" && me.role !== "admin") ||
+      me.status !== "active"
+    ) {
+      return res
+        .status(403)
+        .json({ error: "Only active owners and admins can rotate the key" });
     }
   } catch (err) {
     console.error(err);
@@ -366,14 +392,15 @@ router.put("/:id/keys", async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    
     const [groups] = await conn.query(
       "SELECT key_version AS keyVersion FROM `groups` WHERE id = ? FOR UPDATE",
       [groupId],
     );
     if (keyVersion !== groups[0].keyVersion + 1) {
       await conn.rollback();
-      return res.status(409).json({ error: "Key version mismatch, reload the group" });
+      return res
+        .status(409)
+        .json({ error: "Key version mismatch, reload the group" });
     }
 
     const [members] = await conn.query(
@@ -385,13 +412,20 @@ router.put("/:id/keys", async (req, res) => {
       [groupId],
     );
 
-    
     if (
-      !sameSet(members.map((m) => m.userId), memberKeys.map((k) => k.userId)) ||
-      !sameSet(files.map((f) => f.id), fileKeys.map((k) => k.fileId))
+      !sameSet(
+        members.map((m) => m.userId),
+        memberKeys.map((k) => k.userId),
+      ) ||
+      !sameSet(
+        files.map((f) => f.id),
+        fileKeys.map((k) => k.fileId),
+      )
     ) {
       await conn.rollback();
-      return res.status(400).json({ error: "Rotation must include every active member and every group file" });
+      return res.status(400).json({
+        error: "Rotation must include every active member and every group file",
+      });
     }
 
     for (const k of memberKeys) {
@@ -410,6 +444,7 @@ router.put("/:id/keys", async (req, res) => {
       "UPDATE `groups` SET key_version = ?, needs_rotation = FALSE WHERE id = ?",
       [keyVersion, groupId],
     );
+    await logActivity(groupId, req.userId, "key_rotated", { keyVersion }, conn);
     await conn.commit();
 
     res.json({ keyVersion, needsRotation: false });
@@ -419,6 +454,31 @@ router.put("/:id/keys", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   } finally {
     conn.release();
+  }
+});
+
+router.get("/:id/activity", async (req, res) => {
+  try {
+    const me = await getMembership(req.params.id, req.userId);
+    if (!me) return res.status(404).json({ error: "Group not found" });
+
+    const [rows] = await pool.query(
+      `SELECT a.id, a.action, a.details,
+              a.actor_id AS actorId, u.name AS actorName,
+              t.name AS targetName,
+              a.created_at AS createdAt
+       FROM activity a
+       LEFT JOIN users u ON u.id = a.actor_id
+       LEFT JOIN users t ON t.id = a.details->>'$.targetUserId'
+       WHERE a.group_id = ?
+       ORDER BY a.created_at DESC
+       LIMIT 50`,
+      [req.params.id],
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
   }
 });
 
