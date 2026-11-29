@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS folders (
     FOREIGN KEY (parent_id) REFERENCES folders (id) ON DELETE CASCADE
 );
 
-
 CREATE TABLE IF NOT EXISTS `groups` (
     id VARCHAR(20) PRIMARY KEY,
     owner_id VARCHAR(20) NOT NULL,
@@ -73,6 +72,7 @@ CREATE TABLE IF NOT EXISTS files (
     folder_id VARCHAR(20) NULL,
     group_id VARCHAR(20) NULL,
     encrypted_name TEXT NOT NULL,
+    encrypted_tags TEXT NULL,
     mime_type VARCHAR(100) NOT NULL,
     size BIGINT NOT NULL,
     iv VARCHAR(64) NOT NULL,
