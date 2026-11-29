@@ -30,12 +30,41 @@ const DUMMY_HASH =
   ":" +
   crypto.randomBytes(64).toString("hex");
 
+async function checkRecovery(conn, email, recoveryLoginKey, lock = false) {
+  const [rows] = await conn.query(
+    `SELECT id, recovery_key_hash, recovery_encrypted_private_key
+     FROM users WHERE email = ?${lock ? " FOR UPDATE" : ""}`,
+    [email],
+  );
+  const user = rows[0];
+  const stored =
+    user && user.recovery_key_hash ? user.recovery_key_hash : DUMMY_HASH;
+  const valid = await verifyLoginKey(recoveryLoginKey, stored);
+  return user && user.recovery_key_hash && valid ? user : null;
+}
 router.post("/register", registerLimiter, async (req, res) => {
-  const { name, email, loginKey, publicKey, encryptedPrivateKey, keySalt } =
-    req.body;
+  const {
+    name,
+    email,
+    loginKey,
+    publicKey,
+    encryptedPrivateKey,
+    keySalt,
+    recoveryLoginKey,
+    recoveryEncryptedPrivateKey,
+  } = req.body;
 
   if (
-    !isString(name, email, loginKey, publicKey, encryptedPrivateKey, keySalt)
+    !isString(
+      name,
+      email,
+      loginKey,
+      publicKey,
+      encryptedPrivateKey,
+      keySalt,
+      recoveryLoginKey,
+      recoveryEncryptedPrivateKey,
+    )
   ) {
     return res.status(400).json({ error: "Missing or invalid fields" });
   }
@@ -45,10 +74,12 @@ router.post("/register", registerLimiter, async (req, res) => {
 
   try {
     const loginKeyHash = await hashLoginKey(loginKey);
+    const recoveryKeyHash = await hashLoginKey(recoveryLoginKey);
 
     await pool.query(
-      `INSERT INTO users (id, name, email, login_key_hash, public_key, encrypted_private_key, key_salt)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, name, email, login_key_hash, public_key, encrypted_private_key, key_salt,
+                          recovery_key_hash, recovery_encrypted_private_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         name,
@@ -57,6 +88,8 @@ router.post("/register", registerLimiter, async (req, res) => {
         publicKey,
         encryptedPrivateKey,
         keySalt,
+        recoveryKeyHash,
+        recoveryEncryptedPrivateKey,
       ],
     );
 
@@ -118,6 +151,92 @@ router.post("/login", loginLimiter, async (req, res) => {
   }
 });
 
+
+router.post("/recover/start", loginLimiter, async (req, res) => {
+  const { email, recoveryLoginKey } = req.body || {};
+  if (!isString(email, recoveryLoginKey)) {
+    return res.status(400).json({ error: "Missing or invalid fields" });
+  }
+
+  try {
+    const user = await checkRecovery(
+      pool,
+      email.trim().toLowerCase(),
+      recoveryLoginKey,
+    );
+    if (!user)
+      return res.status(401).json({ error: "Invalid email or recovery key" });
+    res.json({
+      recoveryEncryptedPrivateKey: user.recovery_encrypted_private_key,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/recover/finish", loginLimiter, async (req, res) => {
+  const {
+    email,
+    recoveryLoginKey,
+    newLoginKey,
+    newKeySalt,
+    newEncryptedPrivateKey,
+    newRecoveryLoginKey,
+    newRecoveryEncryptedPrivateKey,
+  } = req.body || {};
+  if (
+    !isString(
+      email,
+      recoveryLoginKey,
+      newLoginKey,
+      newKeySalt,
+      newEncryptedPrivateKey,
+      newRecoveryLoginKey,
+      newRecoveryEncryptedPrivateKey,
+    )
+  ) {
+    return res.status(400).json({ error: "Missing or invalid fields" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const user = await checkRecovery(
+      conn,
+      email.trim().toLowerCase(),
+      recoveryLoginKey,
+      true,
+    );
+    if (!user) {
+      await conn.rollback();
+      return res.status(401).json({ error: "Invalid email or recovery key" });
+    }
+
+    await conn.query(
+      `UPDATE users SET login_key_hash = ?, key_salt = ?, encrypted_private_key = ?,
+                        recovery_key_hash = ?, recovery_encrypted_private_key = ?
+       WHERE id = ?`,
+      [
+        await hashLoginKey(newLoginKey),
+        newKeySalt,
+        newEncryptedPrivateKey,
+        await hashLoginKey(newRecoveryLoginKey),
+        newRecoveryEncryptedPrivateKey,
+        user.id,
+      ],
+    );
+    await conn.commit();
+    res.status(204).end();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
+  }
+});
 router.get("/me", requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query(
