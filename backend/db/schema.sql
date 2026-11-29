@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS `groups` (
     owner_id VARCHAR(20) NOT NULL,
     encrypted_name TEXT NOT NULL,
     key_version INT NOT NULL DEFAULT 1,
+    needs_rotation BOOLEAN NOT NULL DEFAULT FALSE,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
 );

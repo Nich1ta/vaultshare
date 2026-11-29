@@ -68,6 +68,7 @@ router.post("/", upload.single("file"), async (req, res) => {
     encryptedTags = null,
     folderId = null,
     groupId = null,
+    keyVersion = null,
     mimeType,
     iv,
     encryptedKey,
@@ -79,9 +80,10 @@ router.post("/", upload.single("file"), async (req, res) => {
     !isString(iv, 64) ||
     !isString(encryptedKey, 4096) ||
     !/^[0-9a-f]{64}$/.test(sha256) ||
-    (encryptedTags !== null && !isString(encryptedTags, 4096)) || 
+    (encryptedTags !== null && !isString(encryptedTags, 4096)) ||
     (folderId !== null && typeof folderId !== "string") ||
-    (groupId !== null && typeof groupId !== "string")
+    (groupId !== null && typeof groupId !== "string") ||
+    (groupId !== null && !Number.isInteger(keyVersion))
   ) {
     return fail(400, "Invalid metadata");
   }
@@ -124,6 +126,20 @@ router.post("/", upload.single("file"), async (req, res) => {
       if (!folder[0]) {
         await conn.rollback();
         return fail(404, "Folder not found");
+      }
+    }
+    if (groupId) {
+      const [groupRows] = await conn.query(
+        "SELECT key_version AS keyVersion, needs_rotation AS needsRotation FROM `groups` WHERE id = ? FOR SHARE",
+        [groupId],
+      );
+      if (groupRows[0].needsRotation) {
+        await conn.rollback();
+        return fail(409, "The group key must be rotated before new uploads");
+      }
+      if (groupRows[0].keyVersion !== keyVersion) {
+        await conn.rollback();
+        return fail(409, "Outdated group key, reload the group");
       }
     }
 
@@ -233,7 +249,7 @@ router.get("/:id", async (req, res) => {
   try {
     const found = await findAccessibleFile(req.params.id, req.userId);
     if (!found) return res.status(404).json({ error: "File not found" });
-    const { myGroupRole, ...file } = found; 
+    const { myGroupRole, ...file } = found;
     res.json(file);
   } catch (err) {
     console.error(err);
@@ -255,13 +271,11 @@ router.get("/:id/content", async (req, res) => {
   }
 });
 
-
 router.patch("/:id", async (req, res) => {
   const body = req.body || {};
   const changes = [];
   const values = [];
 
-  
   if ("encryptedName" in body) {
     if (!isString(body.encryptedName, 2048)) {
       return res.status(400).json({ error: "Invalid encryptedName" });
@@ -297,23 +311,29 @@ router.patch("/:id", async (req, res) => {
 
     if (moving) {
       if (file.groupId !== null) {
-        return res.status(400).json({ error: "Group files can't be moved into folders" });
+        return res
+          .status(400)
+          .json({ error: "Group files can't be moved into folders" });
       }
       if (body.folderId) {
         const [folder] = await pool.query(
           "SELECT id FROM folders WHERE id = ? AND owner_id = ?",
           [body.folderId, req.userId],
         );
-        if (!folder[0]) return res.status(404).json({ error: "Folder not found" });
+        if (!folder[0])
+          return res.status(404).json({ error: "Folder not found" });
       }
     }
 
-    await pool.query(
-      `UPDATE files SET ${changes.join(", ")} WHERE id = ?`,
-      [...values, file.id],
-    );
+    await pool.query(`UPDATE files SET ${changes.join(", ")} WHERE id = ?`, [
+      ...values,
+      file.id,
+    ]);
 
-    const { myGroupRole, ...updated } = await findAccessibleFile(file.id, req.userId);
+    const { myGroupRole, ...updated } = await findAccessibleFile(
+      file.id,
+      req.userId,
+    );
     res.json(updated);
   } catch (err) {
     console.error(err);
