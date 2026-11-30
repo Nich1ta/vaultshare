@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node --env-file=.env server.js",
-    "dev": "node --watch --env-file=.env server.js"
+    "dev": "node --watch --env-file=.env server.js",
+    "test": "node --env-file=.env --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/markdown-reporter.js --test-reporter-destination=test/results.md test/*.test.js"
   },
   "keywords": [],
   "author": "",

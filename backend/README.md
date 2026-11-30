@@ -17,6 +17,7 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 - `storage.js`: where the encrypted files are stored on disk
 - `invite-signature.js`: HMAC signatures of invite links
 - `activity.js`: records events in a group's activity log
+- `test/`: automated API tests (see below)
 - `dev-login.sh`: logs in the two test users from the terminal (`source dev-login.sh`)
 
 ## Run
@@ -26,3 +27,25 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 4. `npm run dev`
 
 The server never receives plaintext files, names or keys.
+
+## Tests
+
+The tests start their own server on a free port, with a separate database
+(`vaultshare_test`) and a temporary uploads folder, so they never touch your data.
+
+Create the test database once (as the MySQL root user):
+
+```bash
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS vaultshare_test; GRANT ALL PRIVILEGES ON vaultshare_test.* TO 'vaultshare'@'localhost';"
+```
+
+Then run:
+
+```bash
+npm test
+```
+
+The terminal shows every test with ✔ or ✖. For each failure it shows the request,
+the expected status, the received status and the server's answer.
+The same results are saved as a readable report in [`test/results.md`](test/results.md).
+

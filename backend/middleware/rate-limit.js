@@ -10,7 +10,7 @@ const common = {
 const loginLimiter = rateLimit({
   ...common,
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: Number(process.env.LOGIN_RATE_LIMIT) || 10,
   skipSuccessfulRequests: true, 
 });
 
@@ -18,14 +18,14 @@ const loginLimiter = rateLimit({
 const registerLimiter = rateLimit({
   ...common,
   windowMs: 60 * 60 * 1000,
-  limit: 5,
+  limit: Number(process.env.REGISTER_RATE_LIMIT) || 5,
 });
 
 
 const apiLimiter = rateLimit({
   ...common,
   windowMs: 60 * 1000,
-  limit: 300,
+  limit: Number(process.env.API_RATE_LIMIT) || 300,
   message: { error: "Too many requests, slow down" },
 });
 
