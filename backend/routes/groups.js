@@ -482,13 +482,14 @@ router.get("/:id/activity", async (req, res) => {
   }
 });
 
-
 router.get("/:id/invites", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
     if (me.role !== "owner" && me.role !== "admin") {
-      return res.status(403).json({ error: "Only owners and admins can see invites" });
+      return res
+        .status(403)
+        .json({ error: "Only owners and admins can see invites" });
     }
 
     const [rows] = await pool.query(
@@ -501,7 +502,6 @@ router.get("/:id/invites", async (req, res) => {
       [req.params.id],
     );
 
-    
     const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
     res.json(
       rows.map(({ groupId, ...inv }) => ({
@@ -515,16 +515,16 @@ router.get("/:id/invites", async (req, res) => {
   }
 });
 
-
 router.delete("/:id/invites/:inviteId", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
     if (!me) return res.status(404).json({ error: "Group not found" });
     if (me.role !== "owner" && me.role !== "admin") {
-      return res.status(403).json({ error: "Only owners and admins can cancel invites" });
+      return res
+        .status(403)
+        .json({ error: "Only owners and admins can cancel invites" });
     }
 
-    
     const [result] = await pool.query(
       "DELETE FROM invites WHERE id = ? AND group_id = ? AND used_at IS NULL",
       [req.params.inviteId, req.params.id],
@@ -536,6 +536,82 @@ router.delete("/:id/invites/:inviteId", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/transfer", async (req, res) => {
+  const { userId } = req.body || {};
+  if (!isString(userId, 20)) {
+    return res.status(400).json({ error: "Invalid userId" });
+  }
+  if (userId === req.userId) {
+    return res
+      .status(400)
+      .json({ error: "You can't transfer the group to yourself" });
+  }
+
+  const groupId = req.params.id;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const [rows] = await conn.query(
+      `SELECT user_id AS userId, role, status FROM group_members
+       WHERE group_id = ? AND user_id IN (?, ?) FOR UPDATE`,
+      [groupId, req.userId, userId],
+    );
+    const me = rows.find((r) => r.userId === req.userId);
+    const target = rows.find((r) => r.userId === userId);
+
+    if (!me) {
+      await conn.rollback();
+      return res.status(404).json({ error: "Group not found" });
+    }
+    if (me.role !== "owner") {
+      await conn.rollback();
+      return res
+        .status(403)
+        .json({ error: "Only the owner can transfer the group" });
+    }
+    if (!target) {
+      await conn.rollback();
+      return res.status(404).json({ error: "Member not found" });
+    }
+    if (target.status !== "active") {
+      await conn.rollback();
+      return res
+        .status(409)
+        .json({ error: "The new owner must have the group key first" });
+    }
+
+    await conn.query(
+      "UPDATE group_members SET role = 'owner' WHERE group_id = ? AND user_id = ?",
+      [groupId, userId],
+    );
+    await conn.query(
+      "UPDATE group_members SET role = 'admin' WHERE group_id = ? AND user_id = ?",
+      [groupId, req.userId],
+    );
+    await conn.query("UPDATE `groups` SET owner_id = ? WHERE id = ?", [
+      userId,
+      groupId,
+    ]);
+    await logActivity(
+      groupId,
+      req.userId,
+      "ownership_transferred",
+      { targetUserId: userId },
+      conn,
+    );
+    await conn.commit();
+
+    res.json({ ownerId: userId, myRole: "admin" });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
   }
 });
 

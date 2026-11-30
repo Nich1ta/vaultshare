@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS activity (
         'key_sent',
         'key_rotated',
         'file_uploaded',
-        'file_deleted'
+        'file_deleted',
+        'ownership_transferred'
     ) NOT NULL,
     details JSON NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
