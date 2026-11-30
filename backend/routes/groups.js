@@ -482,4 +482,61 @@ router.get("/:id/activity", async (req, res) => {
   }
 });
 
+
+router.get("/:id/invites", async (req, res) => {
+  try {
+    const me = await getMembership(req.params.id, req.userId);
+    if (!me) return res.status(404).json({ error: "Group not found" });
+    if (me.role !== "owner" && me.role !== "admin") {
+      return res.status(403).json({ error: "Only owners and admins can see invites" });
+    }
+
+    const [rows] = await pool.query(
+      `SELECT i.id, i.email, i.role, i.group_id AS groupId,
+              u.name AS invitedByName, i.expires_at AS expiresAt, i.created_at AS createdAt
+       FROM invites i
+       LEFT JOIN users u ON u.id = i.invited_by
+       WHERE i.group_id = ? AND i.used_at IS NULL AND i.expires_at > NOW()
+       ORDER BY i.created_at DESC`,
+      [req.params.id],
+    );
+
+    
+    const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
+    res.json(
+      rows.map(({ groupId, ...inv }) => ({
+        ...inv,
+        link: `${frontend}/invite/${inv.id}?sig=${signInvite({ ...inv, groupId })}`,
+      })),
+    );
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+
+router.delete("/:id/invites/:inviteId", async (req, res) => {
+  try {
+    const me = await getMembership(req.params.id, req.userId);
+    if (!me) return res.status(404).json({ error: "Group not found" });
+    if (me.role !== "owner" && me.role !== "admin") {
+      return res.status(403).json({ error: "Only owners and admins can cancel invites" });
+    }
+
+    
+    const [result] = await pool.query(
+      "DELETE FROM invites WHERE id = ? AND group_id = ? AND used_at IS NULL",
+      [req.params.inviteId, req.params.id],
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Invite not found" });
+    }
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 module.exports = { router, getMembership };
