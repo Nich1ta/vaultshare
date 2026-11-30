@@ -92,7 +92,6 @@ router.delete("/:id", async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    // Every file in this folder and in all its subfolders, at any depth
     const [files] = await conn.query(
       `WITH RECURSIVE tree AS (
          SELECT id FROM folders WHERE id = ? AND owner_id = ?

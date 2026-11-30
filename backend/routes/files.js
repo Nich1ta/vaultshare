@@ -13,7 +13,7 @@ router.use(requireAuth);
 
 const upload = multer({
   dest: UPLOAD_DIR,
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100 MB
+  limits: { fileSize: 100 * 1024 * 1024 }, 
 });
 
 function isString(value, max) {

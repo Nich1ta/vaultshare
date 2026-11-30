@@ -5,6 +5,8 @@ const pool = require("../db");
 const jwt = require("jsonwebtoken");
 const requireAuth = require("../middleware/auth");
 const { loginLimiter, registerLimiter } = require("../middleware/rate-limit");
+const { removeBlob } = require("../storage");
+const { logActivity } = require("../activity");
 
 const router = express.Router();
 const scrypt = promisify(crypto.scrypt);
@@ -309,6 +311,70 @@ router.get("/me", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
+  }
+});
+
+
+router.delete("/me", requireAuth, loginLimiter, async (req, res) => {
+  const { loginKey } = req.body || {};
+  if (!isString(loginKey)) {
+    return res.status(400).json({ error: "Missing or invalid fields" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    
+    const [users] = await conn.query(
+      "SELECT login_key_hash FROM users WHERE id = ? FOR UPDATE",
+      [req.userId],
+    );
+    if (!(await verifyLoginKey(loginKey, users[0].login_key_hash))) {
+      await conn.rollback();
+      return res.status(401).json({ error: "Wrong password" });
+    }
+
+    
+    const [owned] = await conn.query(
+      "SELECT group_id AS groupId FROM group_members WHERE user_id = ? AND role = 'owner'",
+      [req.userId],
+    );
+    if (owned.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: "Transfer or delete the groups you own first",
+        groupIds: owned.map((g) => g.groupId),
+      });
+    }
+
+    
+    const [memberships] = await conn.query(
+      "SELECT group_id AS groupId, status FROM group_members WHERE user_id = ?",
+      [req.userId],
+    );
+    for (const m of memberships) {
+      if (m.status === "active") {
+        await conn.query("UPDATE `groups` SET needs_rotation = TRUE WHERE id = ?", [m.groupId]);
+      }
+      await logActivity(m.groupId, req.userId, "member_left", null, conn);
+    }
+
+   
+    const [files] = await conn.query("SELECT id FROM files WHERE owner_id = ?", [req.userId]);
+
+   
+    await conn.query("DELETE FROM users WHERE id = ?", [req.userId]);
+    await conn.commit();
+
+    for (const f of files) await removeBlob(f.id);
+    res.status(204).end();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
   }
 });
 

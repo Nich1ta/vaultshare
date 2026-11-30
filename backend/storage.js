@@ -8,7 +8,7 @@ function blobPath(id) {
   return path.join(UPLOAD_DIR, id);
 }
 
-// Delete the bytes of a file. If it fails, log it and continue
+
 async function removeBlob(id) {
   await fs.promises.unlink(blobPath(id)).catch((err) => console.error(err));
 }

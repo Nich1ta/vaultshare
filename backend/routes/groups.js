@@ -24,8 +24,8 @@ async function getMembership(groupId, userId) {
 }
 
 function canManage(actor, target) {
-  if (actor.status !== "active") return false; // no key yet, can't manage others
-  if (target.role === "owner") return false; // nobody touches the owner
+  if (actor.status !== "active") return false; 
+  if (target.role === "owner") return false; 
   if (actor.role === "owner") return true;
   if (actor.role === "admin")
     return target.role === "member" || target.role === "read-only";
