@@ -21,6 +21,7 @@ the server stores it but can't read it.
   "keySalt": "q8Zt3Lp0...",
   "recoveryKeyHash": "7c1d0b2a...:e91f44c0...",
   "recoveryEncryptedPrivateKey": "Xk9pQ2vL...",
+  "tokenVersion": 0,
   "storageUsed": 1288490188,
   "storageLimit": 10737418240,
   "createdAt": "2026-11-02T10:15:00Z"
@@ -36,6 +37,7 @@ the server stores it but can't read it.
 | `keySalt`                      | Salt used with PBKDF2 to derive that key from the password                                     |
 | `recoveryKeyHash`              | scrypt hash of the value derived from the recovery key                                         |
 | `recoveryEncryptedPrivateKey`  | A second copy of the private key, encrypted with the recovery key                              |
+| `tokenVersion`                 | Written inside every token. Incremented on password change, recovery and "log out everywhere", which invalidates all older tokens |
 | `storageUsed` / `storageLimit` | Quota, 10 GB by default. Every upload is charged to the uploader, also in groups               |
 
 The hashes and the encrypted private keys are never returned by `GET /auth/me`.
@@ -169,6 +171,6 @@ with its secret key, and compares it with the one in the link.
 | Field       | Description                                                                                                                                                            |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `actorId`   | The user who performed the action, or `null` if their account was deleted                                                                                              |
-| `action`    | One of `"group_created"`, `"member_joined"`, `"member_left"`, `"member_removed"`, `"role_changed"`, `"key_sent"`, `"key_rotated"`, `"file_uploaded"`, `"file_deleted"` |
+| `action`    | One of `"group_created"`, `"member_joined"`, `"member_left"`, `"member_removed"`, `"role_changed"`, `"key_sent"`, `"key_rotated"`, `"file_uploaded"`, `"file_deleted"`, `"ownership_transferred"` |
 | `details`   | JSON with ids only (e.g. `targetUserId`, `fileId`, `role`, `keyVersion`), never names or contents                                                                      |
 | `createdAt` | With milliseconds, so events in the same second keep their order                                                                                                       |

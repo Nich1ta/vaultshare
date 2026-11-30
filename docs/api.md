@@ -5,7 +5,8 @@
 - Base URL: `http://localhost:5678/api`
 - Requests and responses use JSON, except file upload and download.
 - After login, every request must include the token in the header:
-  `Authorization: Bearer <token>` (tokens expire after 2 hours).
+  `Authorization: Bearer <token>` (tokens expire after 2 hours, and stop working at once
+  after a password change, a recovery or "log out everywhere").
 - Ids follow the data model (`u_...`, `fo_...`, `fi_...`, `g_...`, `inv_...`, `act_...`).
 - Names, tags and keys arrive **already encrypted** by the browser. The server stores
   them as opaque strings and never sees file contents, names or keys in plain text.
@@ -34,7 +35,7 @@ All errors have the form `{ "error": "message" }`.
 
 | Scope                      | Limit                                  |
 | -------------------------- | -------------------------------------- |
-| Login and account recovery | 10 **failed** attempts per IP / 15 min |
+| Login, recovery, password change, account deletion | 10 **failed** attempts per IP / 15 min |
 | Registration               | 5 per IP / hour                        |
 | Whole API                  | 300 requests per IP / minute           |
 
@@ -49,8 +50,12 @@ All errors have the form `{ "error": "message" }`.
 | GET    | `/auth/me`             | Current user's profile and storage usage            | FR10     |
 | POST   | `/auth/recover/start`  | Prove you have the recovery key, get the key backup | FR3      |
 | POST   | `/auth/recover/finish` | Set a new password and a new recovery key           | FR3      |
+| POST   | `/auth/password`       | Change the password (logged in)                     | FR2      |
+| POST   | `/auth/logout-all`     | Log out from every device                           | FR2      |
+| DELETE | `/auth/me`             | Delete the account and all its data                 | FR1      |
 
-Logout happens in the browser: it deletes the token and the keys from memory.
+A normal logout happens in the browser: it deletes the token and the keys from memory.
+`/auth/logout-all` also invalidates the tokens on every other device.
 
 ### Folders
 
@@ -82,10 +87,13 @@ Logout happens in the browser: it deletes the token and the keys from memory.
 | GET    | `/groups/:id`                 | Group details and members (with their public keys)      | FR11       |
 | DELETE | `/groups/:id`                 | Delete a group and its files (owner only)               | FR11       |
 | POST   | `/groups/:id/invites`         | Create a signed invite `{ email, role }`                | FR12       |
+| GET    | `/groups/:id/invites`         | Pending invites, with their links (owner/admin)         | FR12       |
+| DELETE | `/groups/:id/invites/:inviteId` | Cancel a pending invite (owner/admin)                 | FR12       |
 | POST   | `/invites/:id/accept`         | Accept an invite `{ signature }`                        | FR12       |
 | PATCH  | `/groups/:id/members/:userId` | Send the group key and/or change role                   | FR12, FR13 |
 | DELETE | `/groups/:id/members/:userId` | Remove a member, or leave the group (your own id)       | FR13       |
 | PUT    | `/groups/:id/keys`            | Rotate the group key                                    | NFR7       |
+| POST   | `/groups/:id/transfer`        | Make another member the owner `{ userId }`              | FR13       |
 | GET    | `/groups/:id/activity`        | Latest 50 events, newest first                          | FR15       |
 
 ### Other
@@ -214,6 +222,37 @@ Response `200 OK`:
   "createdAt": "2026-11-26T13:15:00Z"
 }
 ```
+
+### POST /auth/password
+
+Request: `{ "currentLoginKey": "...", "newLoginKey": "...", "newKeySalt": "...", "newEncryptedPrivateKey": "..." }`
+
+Response `200 OK`: `{ "token": "eyJ..." }`, a new token for this device.
+
+Errors: `400`, `401` wrong current password, `429`.
+
+The current password is required even with a valid token, so a stolen token isn't enough
+to take over the account. The browser re-encrypts the private key with the new password;
+the recovery key doesn't change. Every token issued before stops working: each user has a
+`tokenVersion`, written inside every token and checked on every request, and a password
+change increments it.
+
+### POST /auth/logout-all
+
+Response `204`. Increments the user's `tokenVersion`, so every token stops working,
+including the one used for this request.
+
+### DELETE /auth/me
+
+Request: `{ "loginKey": "..." }`
+
+Response `204`. Errors: `401` wrong password, `409` the user still owns groups
+(the response lists them in `groupIds`: transfer or delete them first), `429`.
+
+Deletes the user, their folders and every file they uploaded (personal and in groups),
+both from the database and from disk. The user leaves every group; groups where they had
+the key get `needsRotation: true`. Their past events stay in the activity logs, without
+a name.
 
 ### DELETE /folders/:id
 
@@ -372,6 +411,29 @@ The server can't give the new member the group key, because it can't read it.
 The member joins as `pending_key`. The next time an owner or admin opens the group,
 their browser encrypts the group key with the new member's public key and sends it
 with `PATCH /groups/:id/members/:userId`.
+
+### GET /groups/:id/invites
+
+Response `200 OK`: the pending invites (not used, not expired), newest first, each with
+`id`, `email`, `role`, `invitedByName`, `expiresAt` and its `link`. The link is rebuilt by
+recomputing the HMAC signature, so it's identical to the original one.
+
+Errors: `403` not an owner or admin, `404` group not found.
+
+### DELETE /groups/:id/invites/:inviteId
+
+Response `204`. The invite disappears, so its link stops working (`400 Invalid invite`).
+Errors: `403` not an owner or admin, `404` invite not found, already used, or from another group.
+
+### POST /groups/:id/transfer
+
+Request: `{ "userId": "u_4c7e91" }`
+
+Response `200 OK`: `{ "ownerId": "u_4c7e91", "myRole": "admin" }`
+
+The new owner must be an `active` member (`409` otherwise). The old owner becomes `admin`,
+so they can keep managing the group or leave it. Errors: `400` transfer to yourself,
+`403` not the owner, `404` group or member not found.
 
 ### PATCH /groups/:id/members/:userId
 

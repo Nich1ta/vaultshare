@@ -18,11 +18,13 @@ VaultShare is a web application for storing personal files and sharing them with
 - In-browser preview of PDFs and images
 - Storage quota (10 GB per user)
 - Account recovery with a single-use recovery key
+- Password change, "log out everywhere" and account deletion
 
 ### Groups
 
 - Group creation, with invite links that are signed, personal, single-use and expire after 7 days
-- Roles: owner, admin, member, read-only
+- Roles: owner, admin, member, read-only, and transferring ownership
+- Pending invites can be listed and cancelled
 - Shared files, encrypted with a group key that the server never sees
 - The group key is rotated when a member leaves or is removed
 - Group activity log
@@ -97,6 +99,8 @@ vaultshare/
 - [x] Backend: folders, encrypted file upload and download, tags
 - [x] Backend: groups, signed invites, roles, group files, activity log
 - [x] Backend: group key rotation when a member leaves
+- [x] Backend: password change, logout everywhere, account deletion, ownership transfer
+- [x] Automated API tests (119 tests, see `backend/test/results.md`)
 - [ ] React frontend
 - [ ] Web Crypto module: key derivation, key pairs, AES-GCM file encryption
 - [ ] Final report and security documentation
