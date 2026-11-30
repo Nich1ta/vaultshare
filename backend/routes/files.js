@@ -4,16 +4,17 @@ const fs = require("fs");
 const multer = require("multer");
 const pool = require("../db");
 const requireAuth = require("../middleware/auth");
-const { UPLOAD_DIR, blobPath, removeBlob } = require("../storage");
+const { UPLOAD_DIR, blobPath, removeBlob, hashFile } = require("../storage");
 const { getMembership } = require("./groups");
 const { logActivity } = require("../activity");
+
 
 const router = express.Router();
 router.use(requireAuth);
 
 const upload = multer({
   dest: UPLOAD_DIR,
-  limits: { fileSize: 100 * 1024 * 1024 }, 
+  limits: { fileSize: 100 * 1024 * 1024 },
 });
 
 function isString(value, max) {
@@ -104,8 +105,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       }
     }
 
-    const bytes = await fs.promises.readFile(tempPath);
-    const actual = crypto.createHash("sha256").update(bytes).digest("hex");
+        const actual = await hashFile(tempPath);
     if (actual !== sha256) return fail(400, "Hash mismatch");
   } catch (err) {
     console.error(err);
