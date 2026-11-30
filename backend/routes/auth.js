@@ -42,6 +42,12 @@ async function checkRecovery(conn, email, recoveryLoginKey, lock = false) {
   const valid = await verifyLoginKey(recoveryLoginKey, stored);
   return user && user.recovery_key_hash && valid ? user : null;
 }
+function signToken(userId, tokenVersion) {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, process.env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "2h",
+  });
+}
 router.post("/register", registerLimiter, async (req, res) => {
   const {
     name,
@@ -118,7 +124,7 @@ router.post("/login", loginLimiter, async (req, res) => {
 
   try {
     const [rows] = await pool.query(
-      `SELECT id, name, email, login_key_hash, public_key, encrypted_private_key, key_salt
+      `SELECT id, name, email, login_key_hash, public_key, encrypted_private_key, key_salt, token_version
        FROM users WHERE email = ?`,
       [normalizedEmail],
     );
@@ -133,10 +139,7 @@ router.post("/login", loginLimiter, async (req, res) => {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, {
-      algorithm: "HS256",
-      expiresIn: "2h",
-    });
+    const token = signToken(user.id, user.token_version);
 
     res.json({
       token,
@@ -150,7 +153,6 @@ router.post("/login", loginLimiter, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-
 
 router.post("/recover/start", loginLimiter, async (req, res) => {
   const { email, recoveryLoginKey } = req.body || {};
@@ -216,7 +218,8 @@ router.post("/recover/finish", loginLimiter, async (req, res) => {
 
     await conn.query(
       `UPDATE users SET login_key_hash = ?, key_salt = ?, encrypted_private_key = ?,
-                        recovery_key_hash = ?, recovery_encrypted_private_key = ?
+                        recovery_key_hash = ?, recovery_encrypted_private_key = ?,
+                        token_version = token_version + 1
        WHERE id = ?`,
       [
         await hashLoginKey(newLoginKey),
@@ -237,6 +240,60 @@ router.post("/recover/finish", loginLimiter, async (req, res) => {
     conn.release();
   }
 });
+
+
+router.post("/password", requireAuth, loginLimiter, async (req, res) => {
+  const { currentLoginKey, newLoginKey, newKeySalt, newEncryptedPrivateKey } = req.body || {};
+  if (!isString(currentLoginKey, newLoginKey, newKeySalt, newEncryptedPrivateKey)) {
+    return res.status(400).json({ error: "Missing or invalid fields" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      "SELECT login_key_hash, token_version FROM users WHERE id = ? FOR UPDATE",
+      [req.userId],
+    );
+    
+    if (!(await verifyLoginKey(currentLoginKey, rows[0].login_key_hash))) {
+      await conn.rollback();
+      return res.status(401).json({ error: "Wrong current password" });
+    }
+
+    await conn.query(
+      `UPDATE users SET login_key_hash = ?, key_salt = ?, encrypted_private_key = ?,
+                        token_version = token_version + 1
+       WHERE id = ?`,
+      [await hashLoginKey(newLoginKey), newKeySalt, newEncryptedPrivateKey, req.userId],
+    );
+    await conn.commit();
+
+    
+    res.json({ token: signToken(req.userId, rows[0].token_version + 1) });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
+  }
+});
+
+
+router.post("/logout-all", requireAuth, async (req, res) => {
+  try {
+    await pool.query(
+      "UPDATE users SET token_version = token_version + 1 WHERE id = ?",
+      [req.userId],
+    );
+    res.status(204).end();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.get("/me", requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query(

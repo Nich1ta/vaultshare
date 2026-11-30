@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     key_salt VARCHAR(64) NOT NULL,
     recovery_key_hash VARCHAR(255) NULL,
     recovery_encrypted_private_key TEXT NULL,
+    token_version INT NOT NULL DEFAULT 0,
     storage_used BIGINT NOT NULL DEFAULT 0,
     storage_limit BIGINT NOT NULL DEFAULT 10737418240,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
