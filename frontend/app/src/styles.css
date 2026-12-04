@@ -386,3 +386,59 @@ button:hover {
 .sidebar .logout:hover {
   background: var(--background);
 }
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  margin: 0;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+button.secondary:hover {
+  background: var(--primary-light);
+}
+
+button.full {
+  width: 100%;
+}
+
+.recovery-key {
+  margin: 16px 0;
+  padding: 16px;
+  font-family: ui-monospace, monospace;
+  font-size: 1.1rem;
+  letter-spacing: 1px;
+  text-align: center;
+  word-break: break-all;
+  background: var(--background);
+  border-radius: var(--radius);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button {
+  flex: 1;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkbox input {
+  width: auto;
+}
+
+.signed-in {
+  font-weight: 600;
+  color: inherit;
+}

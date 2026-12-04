@@ -1,23 +1,52 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { createAccount, logIn, loginErrorMessage, MIN_PASSWORD_LENGTH } from "../account.js";
+import { useAuth } from "../auth/AuthContext.js";
+import RecoveryKeyNotice from "../components/RecoveryKeyNotice.jsx";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const { signIn } = useAuth();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(null);
 
   function update(field) {
     return (e) => setForm({ ...form, [field]: e.target.value });
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (form.password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters: this password also protects your encryption keys.`);
+      return;
+    }
     if (form.password !== form.confirm) {
       setError("The two passwords don't match.");
       return;
     }
+
+    setBusy(true);
     setError("");
-    navigate("/vault");
+    try {
+      const recoveryKey = await createAccount(form);
+      const session = await logIn(form);
+      setForm({ name: "", email: "", password: "", confirm: "" });
+      setCreated({ recoveryKey, session });
+    } catch (err) {
+      setError(loginErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  function finish() {
+    signIn(created.session);
+    navigate("/vault", { replace: true });
+  }
+
+  if (created) {
+    return <RecoveryKeyNotice recoveryKey={created.recoveryKey} onContinue={finish} />;
   }
 
   return (
@@ -46,6 +75,7 @@ export default function Signup() {
             type="password"
             id="password"
             required
+            minLength={MIN_PASSWORD_LENGTH}
             autoComplete="new-password"
             value={form.password}
             onChange={update("password")}
@@ -62,7 +92,9 @@ export default function Signup() {
           />
 
           {error && <p className="error">{error}</p>}
-          <button type="submit">Create account</button>
+          <button type="submit" disabled={busy}>
+            {busy ? "Creating your keys…" : "Create account"}
+          </button>
         </form>
 
         <p>

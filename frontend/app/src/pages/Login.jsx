@@ -1,15 +1,29 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { logIn, loginErrorMessage } from "../account.js";
+import { useAuth } from "../auth/AuthContext.js";
 import ServerStatus from "../components/ServerStatus.jsx";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    navigate("/vault");
+    setBusy(true);
+    setError("");
+    try {
+      signIn(await logIn({ email, password }));
+      navigate(location.state?.from || "/vault", { replace: true });
+    } catch (err) {
+      setError(loginErrorMessage(err));
+      setBusy(false);
+    }
   }
 
   return (
@@ -40,7 +54,10 @@ export default function Login() {
             onChange={(e) => setPassword(e.target.value)}
           />
 
-          <button type="submit">Log in</button>
+          {error && <p className="error">{error}</p>}
+          <button type="submit" disabled={busy}>
+            {busy ? "Unlocking your vault…" : "Log in"}
+          </button>
         </form>
 
         <p>

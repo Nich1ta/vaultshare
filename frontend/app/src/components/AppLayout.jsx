@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 
 export default function AppLayout() {
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
   const navigate = useNavigate();
 
   function logout() {
@@ -30,6 +30,7 @@ export default function AppLayout() {
         </nav>
 
         <div className="storage">
+          <p className="signed-in">Signed in as {session.user.name}</p>
           <p>1.2 GB of 10 GB used</p>
           <progress value="1.2" max="10" />
           <button className="logout" onClick={logout}>
