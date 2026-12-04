@@ -1,0 +1,22 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import AppLayout from "./components/AppLayout.jsx";
+import Login from "./pages/Login.jsx";
+import Signup from "./pages/Signup.jsx";
+import Vault from "./pages/Vault.jsx";
+import Group from "./pages/Group.jsx";
+import NotFound from "./pages/NotFound.jsx";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/vault" replace />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route element={<AppLayout />}>
+        <Route path="/vault" element={<Vault />} />
+        <Route path="/groups/:groupId" element={<Group />} />
+      </Route>
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
