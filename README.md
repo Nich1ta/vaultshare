@@ -38,15 +38,20 @@ VaultShare is a web application for storing personal files and sharing them with
 
 ## Security at a glance
 
-All cryptographic operations run in the browser through the **Web Crypto API**, using standard implementations (no algorithm is implemented from scratch).
+All encryption and decryption runs in the browser through the **Web Crypto API**; the server only hashes login credentials and signs tokens and invites. Only standard implementations are used (no algorithm is implemented from scratch).
 
-| Mechanism           | Used for                                                                        |
-| ------------------- | ------------------------------------------------------------------------------- |
-| **AES-256-GCM**     | Encrypting each file with its own random key                                    |
-| **PBKDF2**          | Deriving the personal key from the password, separate from the login credential |
-| **RSA-OAEP / ECDH** | Sharing keys with other group members                                           |
-| **SHA-256**         | File integrity checks                                                           |
-| **HMAC**            | Session tokens and signed invite links                                          |
+| Mechanism | Used for |
+| --- | --- |
+| **AES-256-GCM** | Encrypting each file (and its name and tags) with its own random key; wrapping file keys, group keys and the private key |
+| **PBKDF2-SHA256** (600,000 iterations) | Stretching the password into a master key, so brute-forcing it is slow |
+| **HKDF-SHA256** | Splitting the master key into independent keys: the login credential sent to the server and the personal wrapping key that never leaves the browser |
+| **RSA-OAEP-3072** | Each user's key pair: sharing group keys with members and sealing personal file keys and folder names |
+| **SHA-256** | File integrity checks (hash of the encrypted file, verified after download) |
+| **HMAC-SHA256** | Signed session tokens (JWT) and signed invite links |
+| **scrypt** | Hashing the login credential on the server |
+| **Recovery key** | A 128-bit key shown once at signup; it lets the user reset the password without losing their files |
+
+Private keys are kept in memory as non-extractable keys and are never sent to the server in readable form.
 
 Other measures: permissions checked server-side on every request, group key rotation when a member leaves, login rate limiting, activity log.
 

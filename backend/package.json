@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "vaultshare-backend",
   "version": "1.0.0",
   "description": "VaultShare REST API in Node.js + Express.",
   "main": "server.js",
@@ -9,7 +9,7 @@
     "test": "node --env-file=.env --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/markdown-reporter.js --test-reporter-destination=test/results.md test/*.test.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "Nichita Chipercean",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
