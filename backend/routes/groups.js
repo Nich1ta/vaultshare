@@ -354,9 +354,10 @@ router.delete("/:id/members/:userId", async (req, res) => {
 });
 
 router.put("/:id/keys", async (req, res) => {
-  const { keyVersion, memberKeys, fileKeys } = req.body || {};
+  const { keyVersion, encryptedName, memberKeys, fileKeys } = req.body || {};
   if (
     !Number.isInteger(keyVersion) ||
+    !isString(encryptedName, 2048) ||
     !Array.isArray(memberKeys) ||
     memberKeys.length > 1000 ||
     !Array.isArray(fileKeys) ||
@@ -441,8 +442,8 @@ router.put("/:id/keys", async (req, res) => {
       );
     }
     await conn.query(
-      "UPDATE `groups` SET key_version = ?, needs_rotation = FALSE WHERE id = ?",
-      [keyVersion, groupId],
+      "UPDATE `groups` SET key_version = ?, encrypted_name = ?, needs_rotation = FALSE WHERE id = ?",
+      [keyVersion, encryptedName, groupId],
     );
     await logActivity(groupId, req.userId, "key_rotated", { keyVersion }, conn);
     await conn.commit();

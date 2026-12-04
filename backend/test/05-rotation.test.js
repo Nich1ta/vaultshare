@@ -21,6 +21,7 @@ describe("Key rotation", () => {
   const rotate = (user, body) => api.put(`/groups/${group.id}/keys`, { token: user.token, json: body });
   const complete = () => ({
     keyVersion: 2,
+    encryptedName: "v2-name",
     memberKeys: [
       { userId: owner.id, encryptedGroupKey: "v2-key-Rotator" },
       { userId: staying.id, encryptedGroupKey: "v2-key-Staying" },
@@ -74,6 +75,11 @@ describe("Key rotation", () => {
     h.expectStatus(await rotate(staying, complete()), 403);
   });
 
+  it("refuses a rotation without the group name re-encrypted with the new key (400)", async () => {
+    const { encryptedName, ...withoutName } = complete();
+    h.expectStatus(await rotate(owner, withoutName), 400);
+  });
+
   it("refuses a rotation that skips a version (409)", async () => {
     h.expectStatus(await rotate(owner, { ...complete(), keyVersion: 3 }), 409);
   });
@@ -100,8 +106,8 @@ describe("Key rotation", () => {
 
     const ownerView = await h.groupDetails(api, group.id, owner);
     h.expectEqual(
-      [ownerView.keyVersion, Boolean(ownerView.needsRotation), ownerView.encryptedGroupKey],
-      [2, false, "v2-key-Rotator"],
+      [ownerView.keyVersion, Boolean(ownerView.needsRotation), ownerView.encryptedGroupKey, ownerView.encryptedName],
+      [2, false, "v2-key-Rotator", "v2-name"],
       "the owner's view of the group after the rotation",
     );
     const stayingView = await h.groupDetails(api, group.id, staying);

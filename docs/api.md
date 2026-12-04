@@ -460,6 +460,7 @@ Request:
 ```json
 {
   "keyVersion": 3,
+  "encryptedName": "Hq4vT8mW...",
   "memberKeys": [{ "userId": "u_8f3a2c", "encryptedGroupKey": "..." }],
   "fileKeys": [{ "fileId": "fi_3j72d2", "encryptedKey": "..." }]
 }
@@ -467,7 +468,8 @@ Request:
 
 The browser of an owner or admin generates a new group key, encrypts it for every
 remaining active member, and re-encrypts every file's key with it (the files themselves
-are not re-encrypted).
+are not re-encrypted). The group name is encrypted with the group key, so it's re-encrypted
+too: otherwise members, who only receive the new key, couldn't read it anymore.
 
 The server accepts the rotation only if:
 
