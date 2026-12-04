@@ -18,7 +18,6 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 - `invite-signature.js`: HMAC signatures of invite links
 - `activity.js`: records events in a group's activity log
 - `test/`: automated API tests (see below)
-- `dev-login.sh`: logs in the two test users from the terminal (`source dev-login.sh`)
 
 ## Run
 1. Copy `.env.example` to `.env` and fill in the values

@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-export default function RecoveryKeyNotice({ recoveryKey, onContinue }) {
+export default function RecoveryKeyNotice({
+  recoveryKey,
+  onContinue,
+  title = "Your recovery key",
+  subtitle = "This is the only time you'll see it.",
+}) {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -22,8 +27,8 @@ export default function RecoveryKeyNotice({ recoveryKey, onContinue }) {
   return (
     <div className="auth-page">
       <main className="auth-card">
-        <h1>Your recovery key</h1>
-        <p className="tagline">This is the only time you&apos;ll see it.</p>
+        <h1>{title}</h1>
+        <p className="tagline">{subtitle}</p>
 
         <p className="recovery-key">{recoveryKey}</p>
 

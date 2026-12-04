@@ -61,6 +61,9 @@ export default function Login() {
         </form>
 
         <p>
+          <Link to="/recover">Forgot your password?</Link>
+        </p>
+        <p>
           Don&apos;t have an account? <Link to="/signup">Create one</Link>
         </p>
 

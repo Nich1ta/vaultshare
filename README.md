@@ -83,7 +83,7 @@ Each router could later become its own microservice.
 
 ```
 vaultshare/
-├── frontend/   # web app (mockups first, then React)
+├── frontend/   # mockups and the React app (all encryption happens here)
 ├── backend/    # Node.js + Express REST API
 └── docs/       # design: data model, APIs, architecture
 ```
@@ -100,9 +100,11 @@ vaultshare/
 - [x] Backend: groups, signed invites, roles, group files, activity log
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
-- [x] Automated API tests (119 tests, see `backend/test/results.md`)
-- [ ] React frontend
-- [ ] Web Crypto module: key derivation, key pairs, AES-GCM file encryption
+- [x] Automated API tests (120 tests, see `backend/test/results.md`)
+- [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
+- [x] React frontend: sign-up, login and account recovery
+- [ ] React frontend: vault (folders, encrypted upload and download)
+- [ ] React frontend: groups, invites, shared files, key rotation
 - [ ] Final report and security documentation
 - [ ] Future work: expiry reminders, public share links
 
@@ -119,6 +121,16 @@ npm run dev                 # API on http://localhost:5678/api
 ```
 
 Generate each secret (`JWT_SECRET`, `INVITE_SECRET`) with `openssl rand -base64 48`.
+
+Then, in a second terminal:
+
+```bash
+cd frontend/app
+npm install
+npm run dev                 # website on http://localhost:5173
+```
+
+Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography).
 
 ## Related projects
 

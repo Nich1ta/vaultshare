@@ -48,10 +48,43 @@ export async function logIn({ email, password }) {
   };
 }
 
-export function loginErrorMessage(err) {
-  if (err.status === 401) return "Wrong email or password.";
+export async function recoverAccount({ email, recoveryKey, newPassword }) {
+  const recovery = await c.deriveRecoveryKeys(recoveryKey);
+  const { recoveryEncryptedPrivateKey } = await api("/auth/recover/start", {
+    method: "POST",
+    json: { email, recoveryLoginKey: recovery.recoveryLoginKey },
+  });
+  const privateKey = await c.openPrivateKey(recoveryEncryptedPrivateKey, recovery.wrappingKey, {
+    extractable: true,
+  });
+
+  const masterKey = await c.deriveMasterKey(newPassword, email);
+  const newKeySalt = c.newKeySalt();
+  const personalKey = await c.derivePersonalKey(masterKey, newKeySalt);
+  const newRecoveryKey = c.generateRecoveryKey();
+  const newRecovery = await c.deriveRecoveryKeys(newRecoveryKey);
+
+  await api("/auth/recover/finish", {
+    method: "POST",
+    json: {
+      email,
+      recoveryLoginKey: recovery.recoveryLoginKey,
+      newLoginKey: await c.deriveLoginKey(masterKey),
+      newKeySalt,
+      newEncryptedPrivateKey: await c.sealPrivateKey(privateKey, personalKey),
+      newRecoveryLoginKey: newRecovery.recoveryLoginKey,
+      newRecoveryEncryptedPrivateKey: await c.sealPrivateKey(privateKey, newRecovery.wrappingKey),
+    },
+  });
+
+  return newRecoveryKey;
+}
+
+export function loginErrorMessage(err, wrongCredentials = "Wrong email or password.") {
+  if (err.status === 401) return wrongCredentials;
   if (err.status === 409) return "An account with this email already exists.";
   if (err.status === 429) return "Too many attempts. Try again in a few minutes.";
   if (err.status) return err.message;
-  return "Can't reach the server. Is the backend running?";
+  if (err instanceof TypeError) return "Can't reach the server. Is the backend running?";
+  return err.message;
 }

@@ -2,5 +2,37 @@
 
 VaultShare web interface.
 
-1. **Phase 1:** static HTML and CSS mockups of the main pages (login, personal vault, group page, upload).
-2. **Phase 2:** React app (Vite, JavaScript), with in-browser file encryption via the Web Crypto API.
+- `mockup/`: the first static HTML and CSS mockups of the main pages
+- `app/`: the React app (Vite, JavaScript). All encryption happens here, in the browser,
+  through the Web Crypto API: the server only ever receives encrypted data.
+
+## Structure of `app/src/`
+
+- `main.jsx`, `App.jsx`: entry point and routes
+- `crypto.js`: all the cryptography (key derivation, key pairs, recovery key, files, names, group keys)
+- `account.js`: sign-up, login and account recovery, built on `crypto.js`
+- `api.js`: client for the backend API (token, errors, automatic logout on `401`)
+- `auth/`: the session, kept **in memory only** (never in `localStorage`)
+- `components/`: layout, route protection, recovery key screen, server status
+- `pages/`: login, sign-up, recovery, vault, group
+- `styles.css`: styles, based on the mockups
+
+## Run
+
+Start the backend first (`cd ../backend && npm run dev`), then:
+
+```bash
+cd app
+npm install
+npm run dev     # http://localhost:5173
+```
+
+Vite forwards every `/api` request to the backend on port 5678.
+
+## Tests
+
+```bash
+npm test
+```
+
+Tests for `crypto.js`, run in Node, which has the same Web Crypto API as the browser.

@@ -442,3 +442,8 @@ button.full {
   font-weight: 600;
   color: inherit;
 }
+
+input.mono {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 1px;
+}
