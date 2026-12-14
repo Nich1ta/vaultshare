@@ -105,7 +105,7 @@ vaultshare/
 - [x] Backend: groups, signed invites, roles, group files, activity log
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
-- [x] Automated API tests (127 tests, see `backend/test/results.md`)
+- [x] Automated API tests (135 tests, see `backend/test/results.md`)
 - [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
 - [x] React frontend: sign-up, login and account recovery
 - [ ] React frontend: vault (folders, encrypted upload and download)

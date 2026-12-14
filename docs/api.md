@@ -64,7 +64,7 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | ------ | -------------------- | ----------------------------------------------- | ---- |
 | GET    | `/folders?parentId=` | List folders (top level if no `parentId`)       | FR6  |
 | POST   | `/folders`           | Create a folder `{ encryptedName, parentId? }`  | FR6  |
-| PATCH  | `/folders/:id`       | Rename a folder `{ encryptedName }`             | FR6  |
+| PATCH  | `/folders/:id`       | Rename or move a folder `{ encryptedName?, parentId? }` | FR6  |
 | DELETE | `/folders/:id`       | Delete a folder, its subfolders and their files | FR8  |
 
 ### Files
@@ -266,6 +266,27 @@ Deletes the user, their folders and every file they uploaded (personal and in gr
 both from the database and from disk. The user leaves every group; groups where they had
 the key get `needsRotation: true`. Their past events stay in the activity logs, without
 a name.
+
+### PATCH /folders/:id
+
+Request: any combination of
+
+```json
+{ "encryptedName": "...", "parentId": "fo_2b91e4" }
+```
+
+`parentId: null` moves the folder to the top level. The folder keeps its subfolders and
+files: only its parent changes, so nothing is re-encrypted or copied.
+
+Response `200 OK`: the Folder object.
+
+Errors: `400` nothing to update, invalid fields, or the destination is the folder itself
+or one of its subfolders (this would create a cycle), `404` folder or destination not
+found (you can only move your own folders into your own folders).
+
+The cycle check walks up from the destination to the top level with a recursive query;
+moves of the same user run one at a time (the user's row is locked), so two parallel moves
+can't create a cycle together.
 
 ### DELETE /folders/:id
 

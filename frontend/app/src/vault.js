@@ -11,6 +11,8 @@ import * as c from "./crypto.js";
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024;
 export const MAX_ZIP_SIZE = 500 * 1024 * 1024;
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 30;
 
 async function openFolder(session, folder) {
   try {
@@ -75,10 +77,33 @@ export async function loadVaultIndex(session) {
 
 export function matchesQuery(item, query) {
   const needle = query.toLowerCase();
+  if (needle.startsWith("#")) {
+    const tag = needle.slice(1);
+    return tag.length > 0 && (item.tags || []).some((other) => other.startsWith(tag));
+  }
   return (
     item.name.toLowerCase().includes(needle) ||
     (item.tags || []).some((tag) => tag.toLowerCase().includes(needle))
   );
+}
+
+export async function loadFolderTree(session) {
+  const tree = [];
+  let level = [{ id: null, path: [] }];
+  while (level.length > 0) {
+    const results = await Promise.all(
+      level.map(async (parent) => ({ parent, subfolders: await listFolders(session, parent.id) })),
+    );
+    level = [];
+    for (const { parent, subfolders } of results) {
+      for (const folder of subfolders) {
+        const fullPath = [...parent.path, { id: folder.id, name: folder.name }];
+        tree.push({ ...folder, fullPath });
+        level.push({ id: folder.id, path: fullPath });
+      }
+    }
+  }
+  return tree.sort((a, b) => pathLabel(a.fullPath).localeCompare(pathLabel(b.fullPath)));
 }
 
 export function pathLabel(path) {
@@ -141,6 +166,39 @@ export async function renameFolder(session, folder, name) {
     json: { encryptedName: await c.sealText(name, session.publicKey) },
   });
   return { ...folder, name };
+}
+
+export async function moveFile(session, file, folderId) {
+  const neighbours = await listFiles(session, folderId);
+  const name = uniqueName(file.name, new Set(neighbours.map((other) => other.name)));
+  const json = { folderId };
+  if (name !== file.name) json.encryptedName = await c.encryptText(name, file.fileKey);
+  await api(`/files/${file.id}`, { method: "PATCH", json });
+  return { ...file, folderId, name };
+}
+
+export async function moveFolder(session, folder, parentId) {
+  const neighbours = await listFolders(session, parentId);
+  const name = uniqueName(folder.name, new Set(neighbours.map((other) => other.name)));
+  const json = { parentId };
+  if (name !== folder.name) json.encryptedName = await c.sealText(name, session.publicKey);
+  await api(`/folders/${folder.id}`, { method: "PATCH", json });
+  return { ...folder, parentId, name };
+}
+
+export function normalizeTag(text) {
+  return text
+    .trim()
+    .replace(/^#+/, "")
+    .replace(/\s+/g, "-")
+    .toLowerCase()
+    .slice(0, MAX_TAG_LENGTH);
+}
+
+export async function setFileTags(file, tags) {
+  const encryptedTags = tags.length > 0 ? await c.encryptTags(tags, file.fileKey) : null;
+  await api(`/files/${file.id}`, { method: "PATCH", json: { encryptedTags } });
+  return { ...file, tags };
 }
 
 export function deleteFile(file) {

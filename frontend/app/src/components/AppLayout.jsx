@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { createGroup, listGroups } from "../groups.js";
+import ClippedText from "./ClippedText.jsx";
 import Dialog from "./Dialog.jsx";
 import ItemMenu from "./ItemMenu.jsx";
 import StorageMeter from "./StorageMeter.jsx";
 import {
   ActivityIcon,
   ClockIcon,
+  CloseIcon,
   FilesIcon,
   GroupIcon,
   LockIcon,
   PlusIcon,
+  SearchIcon,
   StarIcon,
 } from "./Icons.jsx";
 
@@ -120,10 +123,9 @@ export default function AppLayout() {
               key={group.id}
               to={`/groups/${group.id}`}
               className={({ isActive }) => [isActive && "active", group.locked && "locked"].filter(Boolean).join(" ")}
-              title={group.name}
             >
               {group.locked ? <LockIcon /> : <GroupIcon />}
-              <span className="nav-label">{group.name}</span>
+              <ClippedText className="nav-label">{group.name}</ClippedText>
             </NavLink>
           ))}
         </nav>
@@ -167,16 +169,24 @@ export default function AppLayout() {
 
       <div className="content">
         <header className="topbar">
-          <input
-            type="search"
-            placeholder="Search all your files and tags..."
-            aria-label="Search files"
-            value={query}
-            onChange={(event) => changeSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") changeSearch("");
-            }}
-          />
+          <div className="search-box">
+            <SearchIcon />
+            <input
+              type="search"
+              placeholder="Search your files, or #tag..."
+              aria-label="Search files"
+              value={query}
+              onChange={(event) => changeSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") changeSearch("");
+              }}
+            />
+            {query && (
+              <button className="search-clear" aria-label="Clear search" title="Clear search" onClick={() => changeSearch("")}>
+                <CloseIcon />
+              </button>
+            )}
+          </div>
           <span className="badge secure">
             <LockIcon size={14} />
             End-to-end encrypted

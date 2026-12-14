@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import ClippedText from "../components/ClippedText.jsx";
 import Dialog from "../components/Dialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
-import { GridIcon, ListIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import { ChevronIcon, FilesIcon as FolderIcon, GridIcon, ListIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import {
   canPreview,
   createFolder,
@@ -17,13 +18,20 @@ import {
   formatSize,
   listFiles,
   listFolders,
+  loadFolderTree,
   loadVaultIndex,
   matchesQuery,
+  MAX_TAG_LENGTH,
+  MAX_TAGS,
+  moveFile,
+  moveFolder,
+  normalizeTag,
   pathLabel,
   renameFile,
   renameFolder,
   safeFileName,
   saveBlob,
+  setFileTags,
   showInTab,
   uniqueName,
   uploadFile,
@@ -50,6 +58,98 @@ function Tags({ tags }) {
       #{tag}
     </span>
   ));
+}
+
+function FolderPicker({ tree, currentId, movingId, target, onSelect }) {
+  const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(() => {
+    const current = tree.find((folder) => folder.id === currentId);
+    return new Set(current ? current.fullPath.map((folder) => folder.id) : []);
+  });
+
+  const children = new Map();
+  for (const folder of tree) {
+    const key = folder.parentId ?? null;
+    if (!children.has(key)) children.set(key, []);
+    children.get(key).push(folder);
+  }
+
+  function toggle(id) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function visibleRows(parentId, depth) {
+    return (children.get(parentId) || []).flatMap((folder) => [
+      { folder, depth },
+      ...(expanded.has(folder.id) ? visibleRows(folder.id, depth + 1) : []),
+    ]);
+  }
+
+  const needle = filter.trim().toLowerCase();
+  const root = { id: null, name: "My files", fullPath: [] };
+  const rows = needle
+    ? tree
+        .filter((folder) => folder.name.toLowerCase().includes(needle))
+        .map((folder) => ({ folder, depth: 0, showPath: true }))
+    : [{ folder: root, depth: 0 }, ...visibleRows(null, 1)];
+
+  return (
+    <>
+      <input
+        type="search"
+        className="picker-filter"
+        aria-label="Filter folders"
+        placeholder="Filter folders..."
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+      />
+      <ul className="folder-picker" role="listbox" aria-label="Destination folder">
+        {rows.map(({ folder, depth, showPath }) => {
+          const current = folder.id === currentId;
+          const inside = movingId && folder.fullPath.some((step) => step.id === movingId);
+          const hasChildren = folder.id !== null && children.has(folder.id);
+          const open = expanded.has(folder.id);
+          return (
+            <li key={folder.id ?? "root"} className="picker-row" style={{ paddingLeft: depth * 18 }}>
+              {hasChildren && !needle ? (
+                <button
+                  className={open ? "picker-toggle open" : "picker-toggle"}
+                  aria-label={open ? `Collapse ${folder.name}` : `Expand ${folder.name}`}
+                  aria-expanded={open}
+                  onClick={() => toggle(folder.id)}
+                >
+                  <ChevronIcon />
+                </button>
+              ) : (
+                <span className="picker-toggle-space" />
+              )}
+              <button
+                role="option"
+                aria-selected={target === folder.id}
+                className={target === folder.id ? "picker-option selected" : "picker-option"}
+                disabled={current || inside || folder.unreadable}
+                onClick={() => onSelect(folder.id)}
+              >
+                <FolderIcon />
+                <span className="picker-text">
+                  <ClippedText className="nav-label">{folder.name}</ClippedText>
+                  {showPath && <span className="picker-path">in {pathLabel(folder.fullPath.slice(0, -1))}</span>}
+                </span>
+                {current && <span className="picker-note">current</span>}
+                {folder.id === movingId && <span className="picker-note">this folder</span>}
+              </button>
+            </li>
+          );
+        })}
+        {rows.length === 0 && <li className="picker-empty">No folder matches &ldquo;{filter.trim()}&rdquo;</li>}
+      </ul>
+    </>
+  );
 }
 
 function ViewToggle({ view, onChange }) {
@@ -87,10 +187,12 @@ function FileCollection({ files, view, status, onOpen, actionsFor, titleFor, sho
               className="card-main"
               onClick={() => onOpen(file)}
               disabled={file.unreadable || Boolean(status)}
-              title={titleFor(file)}
+              title={titleFor(file) || undefined}
             >
               <TypeBadge file={file} />
-              <p className="card-title">{file.name}</p>
+              <ClippedText as="p" className="card-title">
+                {file.name}
+              </ClippedText>
               <p className="card-meta" title={formatFullDate(file.createdAt)}>
                 {formatSize(file.size)} · {formatDate(file.createdAt)}
               </p>
@@ -125,10 +227,10 @@ function FileCollection({ files, view, status, onOpen, actionsFor, titleFor, sho
                 className="row-main"
                 onClick={() => onOpen(file)}
                 disabled={file.unreadable || Boolean(status)}
-                title={titleFor(file)}
+                title={titleFor(file) || undefined}
               >
                 <TypeBadge file={file} />
-                <span className="row-name">{file.name}</span>
+                <ClippedText className="row-name">{file.name}</ClippedText>
                 <Tags tags={file.tags} />
               </button>
             </td>
@@ -162,7 +264,7 @@ export default function Vault() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   const dragDepth = useRef(0);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
   const searching = query.length > 0;
   const [index, setIndex] = useState({ ready: false, folders: [], files: [], error: "" });
@@ -434,6 +536,76 @@ export default function Vault() {
     }
   }
 
+  function openMoveDialog(kind, item) {
+    setDialog({ action: "move", kind, item, tree: null, target: undefined, error: "" });
+    const sameDialog = (current) => current?.action === "move" && current.item.id === item.id;
+    loadFolderTree(session)
+      .then((tree) => setDialog((current) => (sameDialog(current) ? { ...current, tree } : current)))
+      .catch((err) =>
+        setDialog((current) => (sameDialog(current) ? { ...current, tree: [], error: err.message } : current)),
+      );
+  }
+
+  async function confirmMove() {
+    const { kind, item, target } = dialog;
+    if (target === undefined || target === folderId) return;
+    setBusy(true);
+    try {
+      if (kind === "file") await moveFile(session, item, target);
+      else await moveFolder(session, item, target);
+      setData((current) => ({
+        ...current,
+        [listKey(kind)]: current[listKey(kind)].filter((other) => other.id !== item.id),
+      }));
+      setDialog(null);
+    } catch (err) {
+      setDialog((current) => ({ ...current, error: err.message }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addTag(text) {
+    const tag = normalizeTag(text);
+    if (!tag) return dialog.tags;
+    if (dialog.tags.includes(tag)) return dialog.tags;
+    if (dialog.tags.length >= MAX_TAGS) {
+      setDialog({ ...dialog, error: `A file can have up to ${MAX_TAGS} tags.` });
+      return null;
+    }
+    return [...dialog.tags, tag];
+  }
+
+  function handleTagKey(event) {
+    if ((event.key === "Enter" || event.key === ",") && dialog.input.trim()) {
+      event.preventDefault();
+      const tags = addTag(dialog.input);
+      if (tags) setDialog({ ...dialog, tags, input: "", error: "" });
+    } else if (event.key === "Backspace" && !dialog.input && dialog.tags.length > 0) {
+      setDialog({ ...dialog, tags: dialog.tags.slice(0, -1), error: "" });
+    }
+  }
+
+  async function confirmTags(event) {
+    event.preventDefault();
+    const tags = dialog.input.trim() ? addTag(dialog.input) : dialog.tags;
+    if (!tags) return;
+    const { item } = dialog;
+    setBusy(true);
+    try {
+      const updated = await setFileTags(item, tags);
+      setData((current) => ({
+        ...current,
+        files: current.files.map((other) => (other.id === item.id ? updated : other)),
+      }));
+      setDialog(null);
+    } catch (err) {
+      setDialog((current) => ({ ...current, error: err.message }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function renameAction(kind, item) {
     return {
       label: "Rename",
@@ -455,6 +627,7 @@ export default function Vault() {
       { label: "Open", onClick: () => openFolder(folder) },
       { label: "Download as .zip", onClick: () => handleZip(folder) },
       renameAction("folder", folder),
+      { label: "Move to...", onClick: () => openMoveDialog("folder", folder) },
       deleteAction("folder", folder),
     ];
   }
@@ -465,6 +638,11 @@ export default function Vault() {
       ...(canPreview(file) ? [{ label: "Open in new tab", onClick: () => handleOpen(file) }] : []),
       { label: "Download", onClick: () => handleDownload(file) },
       renameAction("file", file),
+      { label: "Move to...", onClick: () => openMoveDialog("file", file) },
+      {
+        label: "Edit tags",
+        onClick: () => setDialog({ action: "tags", kind: "file", item: file, tags: [...file.tags], input: "", error: "" }),
+      },
       deleteAction("file", file),
     ];
   }
@@ -479,8 +657,7 @@ export default function Vault() {
   }
 
   function openTitle(file) {
-    if (file.unreadable) return "This file can't be decrypted";
-    return canPreview(file) ? `Open ${file.name} in a new tab` : `Download ${file.name}`;
+    return file.unreadable ? "This file can't be decrypted" : "";
   }
 
   const isEmpty = !data.error && data.folders.length === 0 && data.files.length === 0;
@@ -491,12 +668,18 @@ export default function Vault() {
     return (
       <div className="vault">
         <div className="toolbar">
-          <h2 className="breadcrumb">Results for &ldquo;{query}&rdquo;</h2>
+          <h2 className="breadcrumb">
+            Results for &ldquo;{query}&rdquo;
+            {index.ready && (
+              <span className="result-count">
+                {" "}
+                · {folderResults.length + fileResults.length}{" "}
+                {folderResults.length + fileResults.length === 1 ? "match" : "matches"}
+              </span>
+            )}
+          </h2>
           <div className="toolbar-actions">
             <ViewToggle view={view} onChange={changeView} />
-            <button className="secondary" onClick={() => setSearchParams({}, { replace: true, state: location.state })}>
-              Clear search
-            </button>
           </div>
         </div>
 
@@ -514,9 +697,11 @@ export default function Vault() {
                 <div className="grid">
                   {folderResults.map((folder) => (
                     <div className="card folder" key={folder.id}>
-                      <button className="card-main" onClick={() => goTo(folder.fullPath)} title={folder.name}>
+                      <button className="card-main" onClick={() => goTo(folder.fullPath)}>
                         <span className="type-badge type-folder">Folder</span>
-                        <p className="card-title">{folder.name}</p>
+                        <ClippedText as="p" className="card-title">
+                        {folder.name}
+                      </ClippedText>
                         <p className="card-path">in {pathLabel(folder.path)}</p>
                       </button>
                     </div>
@@ -628,10 +813,11 @@ export default function Vault() {
                       className="card-main"
                       onClick={() => openFolder(folder)}
                       disabled={folder.unreadable}
-                      title={folder.name}
                     >
                       <span className="type-badge type-folder">Folder</span>
-                      <p className="card-title">{folder.name}</p>
+                      <ClippedText as="p" className="card-title">
+                        {folder.name}
+                      </ClippedText>
                       <p className="card-meta" title={formatFullDate(folder.createdAt)}>
                         {formatDate(folder.createdAt)}
                       </p>
@@ -698,6 +884,75 @@ export default function Vault() {
               </button>
               <button type="submit" disabled={busy || !dialog.value.trim()}>
                 {busy ? "Saving..." : "Rename"}
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {dialog?.action === "move" && (
+        <Dialog title={`Move "${dialog.item.name}"`} onClose={closeDialog}>
+          {dialog.tree === null ? (
+            <p className="empty">Decrypting your folders...</p>
+          ) : (
+            <FolderPicker
+              tree={dialog.tree}
+              currentId={folderId}
+              movingId={dialog.kind === "folder" ? dialog.item.id : null}
+              target={dialog.target}
+              onSelect={(target) => setDialog({ ...dialog, target, error: "" })}
+            />
+          )}
+          {dialog.error && <p className="error">{dialog.error}</p>}
+          <div className="dialog-actions">
+            <button className="secondary" onClick={closeDialog} disabled={busy}>
+              Cancel
+            </button>
+            <button onClick={confirmMove} disabled={busy || dialog.target === undefined}>
+              {busy ? "Moving..." : "Move here"}
+            </button>
+          </div>
+        </Dialog>
+      )}
+
+      {dialog?.action === "tags" && (
+        <Dialog title={`Tags for "${dialog.item.name}"`} onClose={closeDialog}>
+          <form onSubmit={confirmTags}>
+            <div className="tag-editor">
+              {dialog.tags.map((tag) => (
+                <span className="tag removable" key={tag}>
+                  #{tag}
+                  <button
+                    type="button"
+                    aria-label={`Remove tag ${tag}`}
+                    onClick={() =>
+                      setDialog({ ...dialog, tags: dialog.tags.filter((other) => other !== tag), error: "" })
+                    }
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              <input
+                autoFocus
+                aria-label="New tag"
+                placeholder={dialog.tags.length ? "Add another..." : "e.g. exams, receipts"}
+                value={dialog.input}
+                maxLength={MAX_TAG_LENGTH + 1}
+                onChange={(event) => setDialog({ ...dialog, input: event.target.value, error: "" })}
+                onKeyDown={handleTagKey}
+              />
+            </div>
+            <p className="hint">
+              Press Enter or comma to add a tag. Tags are encrypted, and you can search them with #tag.
+            </p>
+            {dialog.error && <p className="error">{dialog.error}</p>}
+            <div className="dialog-actions">
+              <button type="button" className="secondary" onClick={closeDialog} disabled={busy}>
+                Cancel
+              </button>
+              <button type="submit" disabled={busy}>
+                {busy ? "Saving..." : "Save tags"}
               </button>
             </div>
           </form>

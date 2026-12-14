@@ -48,8 +48,8 @@ export default function ItemMenu({
               {header}
             </li>
           )}
-          {items.map((item) => (
-            <li key={item.label}>
+          {items.map((item, position) => (
+            <li key={item.label} className={item.danger && position > 0 ? "menu-separated" : undefined}>
               <button
                 role="menuitem"
                 className={item.danger ? "danger" : undefined}

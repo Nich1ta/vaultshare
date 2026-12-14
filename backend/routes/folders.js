@@ -68,22 +68,85 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:id", async (req, res) => {
-  const { encryptedName } = req.body;
-  if (!validEncryptedName(encryptedName)) {
+  const body = req.body || {};
+  const renaming = "encryptedName" in body;
+  const moving = "parentId" in body;
+  if (!renaming && !moving) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+  if (renaming && !validEncryptedName(body.encryptedName)) {
     return res.status(400).json({ error: "Invalid encryptedName" });
   }
+  if (moving && body.parentId !== null && typeof body.parentId !== "string") {
+    return res.status(400).json({ error: "Invalid parentId" });
+  }
 
+  const conn = await pool.getConnection();
   try {
-    const [result] = await pool.query(
-      "UPDATE folders SET encrypted_name = ? WHERE id = ? AND owner_id = ?",
-      [encryptedName, req.params.id, req.userId],
+    await conn.beginTransaction();
+    if (moving) {
+      await conn.query("SELECT id FROM users WHERE id = ? FOR UPDATE", [req.userId]);
+    }
+
+    const [own] = await conn.query(
+      "SELECT id FROM folders WHERE id = ? AND owner_id = ? FOR UPDATE",
+      [req.params.id, req.userId],
     );
-    if (result.affectedRows === 0)
+    if (!own[0]) {
+      await conn.rollback();
       return res.status(404).json({ error: "Folder not found" });
-    res.json({ id: req.params.id, encryptedName });
+    }
+
+    if (moving && body.parentId !== null) {
+      const [ancestors] = await conn.query(
+        `WITH RECURSIVE up AS (
+           SELECT id, parent_id FROM folders WHERE id = ? AND owner_id = ?
+           UNION ALL
+           SELECT f.id, f.parent_id FROM folders f JOIN up ON f.id = up.parent_id
+         )
+         SELECT id FROM up`,
+        [body.parentId, req.userId],
+      );
+      if (ancestors.length === 0) {
+        await conn.rollback();
+        return res.status(404).json({ error: "Destination folder not found" });
+      }
+      if (ancestors.some((folder) => folder.id === req.params.id)) {
+        await conn.rollback();
+        return res
+          .status(400)
+          .json({ error: "A folder can't be moved into itself or one of its subfolders" });
+      }
+    }
+
+    const changes = [];
+    const values = [];
+    if (renaming) {
+      changes.push("encrypted_name = ?");
+      values.push(body.encryptedName);
+    }
+    if (moving) {
+      changes.push("parent_id = ?");
+      values.push(body.parentId);
+    }
+    await conn.query(`UPDATE folders SET ${changes.join(", ")} WHERE id = ?`, [
+      ...values,
+      req.params.id,
+    ]);
+
+    const [rows] = await conn.query(
+      `SELECT id, parent_id AS parentId, encrypted_name AS encryptedName, created_at AS createdAt
+       FROM folders WHERE id = ?`,
+      [req.params.id],
+    );
+    await conn.commit();
+    res.json(rows[0]);
   } catch (err) {
+    await conn.rollback().catch(() => {});
     console.error(err);
     res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
   }
 });
 
