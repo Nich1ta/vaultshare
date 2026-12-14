@@ -1,74 +1,416 @@
-const members = [
-  { name: "Nichita", role: "Owner" },
-  { name: "Davide", role: "Admin" },
-  { name: "Gaia", role: "Member" },
-  { name: "Jacopo", role: "Read-only" },
-];
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.js";
+import ClippedText from "../components/ClippedText.jsx";
+import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
+import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
+import { LockIcon, UploadIcon } from "../components/Icons.jsx";
+import ItemMenu from "../components/ItemMenu.jsx";
+import useViewPreference from "../components/useViewPreference.js";
+import VaultPicker from "../components/VaultPicker.jsx";
+import { copyToGroup, deleteGroup, listGroupFiles, loadGroup, renameGroup, ROLE_LABELS, uploadGroupFile } from "../groups.js";
+import {
+  canPreview,
+  deleteFile,
+  downloadFile,
+  formatFullDate,
+  renameFile,
+  saveBlob,
+  setFileTags,
+  showInTab,
+  uniqueName,
+} from "../vault.js";
 
-const files = [
-  { name: "FCA_notes.pdf", meta: "Uploaded by Davide · 17 Nov", tag: "#exam" },
-  { name: "Cyber_notes.pdf", meta: "Uploaded by Gaia · 18 Nov", tag: "#exam" },
-  { name: "Free GTA VI.zip", meta: "Uploaded by Nichita · 19 Nov", tag: "#games" },
-];
-
-const activity = [
-  { who: "Nichita", what: "uploaded Free GTA VI.zip", when: "1 hour ago" },
-  { who: "Gaia", what: "uploaded Cyber_notes.pdf", when: "Yesterday" },
-  { who: "Davide", what: "uploaded FCA_notes.pdf", when: "2 days ago" },
-  { who: "Nichita", what: "changed Jacopo's role to Read-only", when: "5 days ago" },
-  { who: "Sebastiano", what: "was removed from the group. The group key was rotated.", when: "1 week ago" },
-  { who: "Nichita", what: "created the group", when: "2 Nov" },
-];
+const YOUR_ROLE = {
+  owner: "you're the owner",
+  admin: "you're an admin",
+  member: "you're a member",
+  "read-only": "you have read-only access",
+};
 
 export default function Group() {
+  const { groupId } = useParams();
+  const { session, refreshProfile } = useAuth();
+  const { setGroups } = useOutletContext();
+  const navigate = useNavigate();
+  const [view, changeView] = useViewPreference();
+  const [state, setState] = useState({ key: null, group: null, files: [], error: "" });
+  const [status, setStatus] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [dialog, setDialog] = useState(null);
+  const [activeTag, setActiveTag] = useState(null);
+  const fileInput = useRef(null);
+
+  const loading = state.key !== groupId;
+  const { group, files } = state;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      const loaded = await loadGroup(session, groupId);
+      const active = loaded.myStatus === "active" && !loaded.locked;
+      return { group: loaded, files: active ? await listGroupFiles(loaded) : [] };
+    }
+    load()
+      .then(({ group: loaded, files: loadedFiles }) => {
+        if (!cancelled) setState({ key: groupId, group: loaded, files: loadedFiles, error: "" });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const error = err.status === 404 ? "This group doesn't exist, or you're not a member of it." : err.message;
+        setState({ key: groupId, group: null, files: [], error });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, groupId]);
+
+  if (loading) return <p className="empty">Decrypting the group...</p>;
+  if (state.error) return <p className="error">{state.error}</p>;
+
+  const me = session.user.id;
+  const active = group.myStatus === "active" && !group.locked;
+  const manager = active && (group.myRole === "owner" || group.myRole === "admin");
+  const canUpload = active && group.myRole !== "read-only" && !group.needsRotation;
+  const activeMembers = group.members.filter((member) => member.status === "active");
+
+  const tagCounts = new Map();
+  for (const file of files) for (const tag of file.tags) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+  const shownTag = tagCounts.has(activeTag) ? activeTag : null;
+  const shownFiles = shownTag ? files.filter((file) => file.tags.includes(shownTag)) : files;
+
+  function updateFiles(change) {
+    setState((current) => ({ ...current, files: change(current.files) }));
+  }
+
+  function canModify(file) {
+    return manager || file.ownerId === me;
+  }
+
+  async function uploadFiles(chosen) {
+    if (chosen.length === 0) return;
+    const takenNames = new Set(files.map((file) => file.name));
+    setActionError("");
+    try {
+      for (const file of chosen) {
+        const name = uniqueName(file.name, takenNames);
+        takenNames.add(name);
+        setStatus(`Encrypting with the group key and uploading ${name}...`);
+        const uploaded = await uploadGroupFile(group, file, name);
+        updateFiles((current) => [...current, uploaded]);
+      }
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setStatus("");
+      refreshProfile().catch(() => {});
+    }
+  }
+
+  async function copyFromVault(chosen) {
+    const takenNames = new Set(files.map((file) => file.name));
+    setActionError("");
+    try {
+      for (const [position, file] of chosen.entries()) {
+        const name = uniqueName(file.name, takenNames);
+        takenNames.add(name);
+        setStatus(`Copying ${position + 1} of ${chosen.length}: re-encrypting ${name} with the group key...`);
+        const copied = await copyToGroup(group, file, name);
+        updateFiles((current) => [...current, copied]);
+      }
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setStatus("");
+      refreshProfile().catch(() => {});
+    }
+  }
+
+  async function handleOpen(file) {
+    if (!canPreview(file)) return handleDownload(file);
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      setActionError("The browser blocked the new tab. Allow pop-ups for this site, or use Download.");
+      return;
+    }
+    tab.opener = null;
+    tab.document.title = "Decrypting...";
+    setActionError("");
+    setStatus(`Downloading and decrypting ${file.name}...`);
+    try {
+      showInTab(await downloadFile(file), file, tab);
+    } catch (err) {
+      tab.close();
+      setActionError(err.message);
+    } finally {
+      setStatus("");
+    }
+  }
+
+  async function handleDownload(file) {
+    setActionError("");
+    setStatus(`Downloading and decrypting ${file.name}...`);
+    try {
+      saveBlob(await downloadFile(file), file.name);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setStatus("");
+    }
+  }
+
+  function fileActions(file) {
+    const actions = [];
+    if (!file.unreadable) {
+      if (canPreview(file)) actions.push({ label: "Open in new tab", onClick: () => handleOpen(file) });
+      actions.push({ label: "Download", onClick: () => handleDownload(file) });
+    }
+    if (canModify(file)) {
+      if (!file.unreadable) {
+        actions.push({ label: "Rename", onClick: () => setDialog({ action: "rename-file", file }) });
+        actions.push({ label: "Edit tags", onClick: () => setDialog({ action: "tags", file }) });
+      }
+      actions.push({ label: "Delete", danger: true, onClick: () => setDialog({ action: "delete-file", file }) });
+    }
+    return actions;
+  }
+
+  function uploaderName(file) {
+    if (file.ownerId === me) return "you";
+    return group.members.find((member) => member.userId === file.ownerId)?.name ?? "a former member";
+  }
+
+  const groupActions = [
+    ...(manager ? [{ label: "Rename group", onClick: () => setDialog({ action: "rename-group" }) }] : []),
+    ...(group.myRole === "owner"
+      ? [{ label: "Delete group", danger: true, onClick: () => setDialog({ action: "delete-group" }) }]
+      : []),
+  ];
+
   return (
-    <>
+    <div className="vault">
       <div className="group-header">
         <div>
-          <h2>Study group</h2>
-          <p>4 members · created 2 Nov</p>
+          <h2>{group.name}</h2>
+          <p>
+            {activeMembers.length} {activeMembers.length === 1 ? "member" : "members"} · {YOUR_ROLE[group.myRole]} ·
+            created {formatFullDate(group.createdAt).split(" at")[0]}
+          </p>
         </div>
-        <button>+ Invite member</button>
+        <div className="toolbar-actions">
+          {active && <ViewToggle view={view} onChange={changeView} />}
+          {canUpload && (
+            <ItemMenu
+              label="upload"
+              className="item-menu upload-menu"
+              triggerClassName="with-icon"
+              disabled={Boolean(status)}
+              trigger={
+                <>
+                  <UploadIcon />
+                  Upload
+                </>
+              }
+              items={[
+                { label: "From your computer", onClick: () => fileInput.current.click() },
+                { label: "From my vault...", onClick: () => setDialog({ action: "from-vault" }) },
+              ]}
+            />
+          )}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              const chosen = [...event.target.files];
+              event.target.value = "";
+              uploadFiles(chosen);
+            }}
+          />
+          {groupActions.length > 0 && <ItemMenu label="the group" items={groupActions} />}
+        </div>
       </div>
+
+      {!active && (
+        <div className="notice">
+          <LockIcon />
+          <p>
+            <strong>Waiting for access.</strong> You joined the group, but you don&apos;t have its key yet. An
+            owner or admin sends it to you, encrypted with your public key, the next time they open the group.
+          </p>
+        </div>
+      )}
+      {active && Boolean(group.needsRotation) && (
+        <div className="notice warning">
+          <LockIcon />
+          <p>
+            <strong>Uploads are paused.</strong> Someone left the group, so its key has to be replaced before new
+            files are added. This way, they can&apos;t read anything uploaded from now on.
+          </p>
+        </div>
+      )}
+      {active && group.myRole === "read-only" && (
+        <p className="hint">You have read-only access: you can open and download files, but not add or change them.</p>
+      )}
+
+      {status && <p className="status">{status}</p>}
+      {actionError && <p className="error">{actionError}</p>}
 
       <div className="group-layout">
         <section>
-          <h3>Members</h3>
-          <ul className="member-list">
-            {members.map((member) => (
-              <li key={member.name}>
-                <span>{member.name}</span>
-                <span className="role">{member.role}</span>
-              </li>
-            ))}
-          </ul>
-
-          <h3>Shared files</h3>
-          <div className="grid">
-            {files.map((file) => (
-              <div className="card file" key={file.name}>
-                <p className="card-title">{file.name}</p>
-                <p className="card-meta">{file.meta}</p>
-                <span className="tag">{file.tag}</span>
-              </div>
-            ))}
-          </div>
+          {active && (
+            <>
+              <h3 className="section-label">Shared files · {files.length}</h3>
+              {tagCounts.size > 0 && (
+                <div className="tag-filter" role="group" aria-label="Filter by tag">
+                  <button className={shownTag === null ? "active" : undefined} onClick={() => setActiveTag(null)}>
+                    All · {files.length}
+                  </button>
+                  {[...tagCounts.entries()]
+                    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                    .map(([tag, count]) => (
+                      <button
+                        key={tag}
+                        className={shownTag === tag ? "active" : undefined}
+                        aria-pressed={shownTag === tag}
+                        onClick={() => setActiveTag(shownTag === tag ? null : tag)}
+                      >
+                        #{tag} · {count}
+                      </button>
+                    ))}
+                </div>
+              )}
+              {files.length > 0 ? (
+                <FileCollection
+                  files={shownFiles.map((file) => ({ ...file, uploader: uploaderName(file) }))}
+                  view={view}
+                  status={status}
+                  onOpen={handleOpen}
+                  actionsFor={fileActions}
+                  titleFor={(file) => (file.unreadable ? "This file can't be decrypted" : "")}
+                  showUploader
+                />
+              ) : (
+                <div className="empty-drop">
+                  <p className="empty-title">No shared files yet</p>
+                  <p>
+                    {canUpload
+                      ? "Upload files from your computer or copy them from your vault: they are encrypted with the group key, so only members can read them."
+                      : "Files shared in this group will appear here."}
+                  </p>
+                </div>
+              )}
+            </>
+          )}
         </section>
 
         <aside>
-          <h3>Activity</h3>
-          <ul className="activity">
-            {activity.map((item, index) => (
-              <li key={index}>
-                <span>
-                  <strong>{item.who}</strong> {item.what}
+          <h3 className="section-label">Members · {group.members.length}</h3>
+          <ul className="member-list">
+            {group.members.map((member) => (
+              <li key={member.userId}>
+                <span className="member-name">
+                  <ClippedText className="nav-label">
+                    {member.name}
+                    {member.userId === me && " (you)"}
+                  </ClippedText>
+                  {member.status !== "active" && <span className="member-status">waiting for the key</span>}
                 </span>
-                <span className="activity-time">{item.when}</span>
+                <span className="role">{ROLE_LABELS[member.role]}</span>
               </li>
             ))}
           </ul>
         </aside>
       </div>
-    </>
+
+      {dialog?.action === "from-vault" && (
+        <VaultPicker
+          session={session}
+          title={`Copy files from your vault to "${group.name}"`}
+          confirmLabel="Copy to group"
+          onConfirm={copyFromVault}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "rename-file" && (
+        <RenameDialog
+          title="Rename file"
+          isFile
+          initialName={dialog.file.name}
+          takenNames={files.filter((file) => file.id !== dialog.file.id).map((file) => file.name)}
+          onSave={async (name) => {
+            const renamed = await renameFile(dialog.file, name);
+            updateFiles((current) => current.map((file) => (file.id === renamed.id ? renamed : file)));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "tags" && (
+        <TagsDialog
+          fileName={dialog.file.name}
+          initialTags={dialog.file.tags}
+          onSave={async (tags) => {
+            const updated = await setFileTags(dialog.file, tags);
+            updateFiles((current) => current.map((file) => (file.id === updated.id ? updated : file)));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "delete-file" && (
+        <ConfirmDialog
+          title="Delete file"
+          confirmLabel="Delete"
+          busyLabel="Deleting..."
+          onConfirm={async () => {
+            await deleteFile(dialog.file);
+            updateFiles((current) => current.filter((file) => file.id !== dialog.file.id));
+            refreshProfile().catch(() => {});
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Delete <strong>{dialog.file.name}</strong> for everyone in the group? This can&apos;t be undone.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {dialog?.action === "rename-group" && (
+        <RenameDialog
+          title="Rename group"
+          initialName={group.name}
+          onSave={async (name) => {
+            const renamed = await renameGroup(group, name);
+            setState((current) => ({ ...current, group: renamed }));
+            setGroups((current) => current?.map((other) => (other.id === renamed.id ? { ...other, name } : other)));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "delete-group" && (
+        <ConfirmDialog
+          title="Delete group"
+          confirmLabel="Delete group"
+          busyLabel="Deleting..."
+          onConfirm={async () => {
+            await deleteGroup(group);
+            setGroups((current) => current?.filter((other) => other.id !== group.id));
+            refreshProfile().catch(() => {});
+            navigate("/vault");
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Delete <strong>{group.name}</strong>? All its {files.length} shared{" "}
+            {files.length === 1 ? "file is" : "files are"} deleted for every member, and the group disappears for
+            everyone. This can&apos;t be undone.
+          </p>
+        </ConfirmDialog>
+      )}
+    </div>
   );
 }

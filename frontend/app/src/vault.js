@@ -22,9 +22,13 @@ async function openFolder(session, folder) {
   }
 }
 
-async function openFile(session, file) {
+function openFile(session, file) {
+  return openFileWithKey(session.privateKey, file);
+}
+
+export async function openFileWithKey(unwrappingKey, file) {
   try {
-    const fileKey = await c.unwrapSymmetricKey(file.encryptedKey, session.privateKey);
+    const fileKey = await c.unwrapSymmetricKey(file.encryptedKey, unwrappingKey);
     return {
       ...file,
       fileKey,
@@ -131,7 +135,11 @@ export function uniqueName(name, takenNames) {
   return `${base} (${copy})${extension}`;
 }
 
-export async function uploadFile(session, file, folderId, name = file.name) {
+export function uploadFile(session, file, folderId, name = file.name) {
+  return uploadEncrypted(session.publicKey, file, name, folderId ? { folderId } : {});
+}
+
+export async function uploadEncrypted(wrappingKey, file, name, placement, tags = []) {
   if (file.size + 16 > MAX_FILE_SIZE) throw new Error(`${name} is bigger than 100 MB`);
 
   const data = new Uint8Array(await file.arrayBuffer());
@@ -141,15 +149,16 @@ export async function uploadFile(session, file, folderId, name = file.name) {
     mimeType: file.type || "application/octet-stream",
     iv,
     sha256,
-    encryptedKey: await c.wrapSymmetricKey(fileKey, session.publicKey),
-    ...(folderId && { folderId }),
+    encryptedKey: await c.wrapSymmetricKey(fileKey, wrappingKey),
+    ...(tags.length > 0 && { encryptedTags: await c.encryptTags(tags, fileKey) }),
+    ...placement,
   };
 
   const form = new FormData();
   form.append("metadata", JSON.stringify(metadata));
   form.append("file", new Blob([ciphertext]), "encrypted");
   const created = await api("/files", { method: "POST", form });
-  return { ...created, fileKey, name, tags: [] };
+  return { ...created, fileKey, name, tags };
 }
 
 export async function renameFile(file, name) {
@@ -323,7 +332,7 @@ export function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function formatSize(bytes) {
+export function formatSize(bytes, { roundDown = false } = {}) {
   const units = ["B", "KB", "MB", "GB"];
   let value = Number(bytes);
   let unit = 0;
@@ -331,7 +340,9 @@ export function formatSize(bytes) {
     value /= 1024;
     unit++;
   }
-  return `${unit === 0 ? value : Number(value.toFixed(1))} ${units[unit]}`;
+  if (unit === 0) return `${value} ${units[unit]}`;
+  const shown = roundDown ? Math.floor(value * 100) / 100 : Number(value.toFixed(1));
+  return `${shown} ${units[unit]}`;
 }
 
 export function formatDate(text) {

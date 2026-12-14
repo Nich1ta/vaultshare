@@ -86,6 +86,7 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | GET    | `/groups`                     | The user's groups (with their role and copy of the key) | FR11       |
 | POST   | `/groups`                     | Create a group `{ encryptedName, encryptedGroupKey }`   | FR11       |
 | GET    | `/groups/:id`                 | Group details and members (with their public keys)      | FR11       |
+| PATCH  | `/groups/:id`                 | Rename a group `{ encryptedName, keyVersion }` (owner/admin) | FR11  |
 | DELETE | `/groups/:id`                 | Delete a group and its files (owner only)               | FR11       |
 | POST   | `/groups/:id/invites`         | Create a signed invite `{ email, role }`                | FR12       |
 | GET    | `/groups/:id/invites`         | Pending invites, with their links (owner/admin)         | FR12       |
@@ -219,10 +220,16 @@ Response `200 OK`:
   "name": "Nichita",
   "email": "nichita@example.com",
   "storageUsed": 1288490188,
+  "groupStorageUsed": 314572800,
   "storageLimit": 10737418240,
   "createdAt": "2026-11-26T13:15:00Z"
 }
 ```
+
+`storageUsed` is the total: personal files plus the files the user uploaded to groups.
+`groupStorageUsed` is the part used by group files. Group files count for whoever uploaded
+them, so nobody can fill another member's storage, and deleting a file gives the space
+back to its uploader.
 
 ### PATCH /auth/me
 
@@ -405,6 +412,18 @@ Only the requesting user's own copy of the group key is returned. Members' publi
 are included so an admin's browser can encrypt the group key for them.
 
 Errors: `404` group not found or not a member.
+
+### PATCH /groups/:id
+
+Request: `{ "encryptedName": "...", "keyVersion": 2 }`
+
+Response `200 OK`: `{ "id": "g_51d0e7", "encryptedName": "...", "keyVersion": 2 }`
+
+Errors: `400` missing or invalid fields, `403` not an active owner or admin, `404` group
+not found or not a member, `409` `keyVersion` is outdated or the key must be rotated first.
+
+The name is encrypted with the group key, so the request says which key version was used:
+a name encrypted with an old key would be unreadable for members who only have the new one.
 
 ### POST /groups/:id/invites
 

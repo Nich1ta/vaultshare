@@ -59,6 +59,20 @@ describe("Profile", () => {
     h.expectStatus(await api.patch("/auth/me", { json: { name: "Nobody" } }), 401);
   });
 
+  it("shows how much of the storage is used by files uploaded to groups", async () => {
+    const before = await h.profile(api, friend);
+    h.expectEqual([before.storageUsed, before.groupStorageUsed], [0, 0], "the storage before uploading");
+    const group = await h.createGroup(api, friend);
+    const personal = h.expectStatus(await h.upload(api, friend, { content: "personal file" }), 201);
+    const shared = h.expectStatus(
+      await h.upload(api, friend, { content: "a bigger file shared in the group", groupId: group.id, keyVersion: 1 }),
+      201,
+    );
+    const after = await h.profile(api, friend);
+    h.expectEqual(after.storageUsed, personal.size + shared.size, "the total storage used");
+    h.expectEqual(after.groupStorageUsed, shared.size, "the part used by group files");
+  });
+
   it("registration applies the same rules to the name (400)", async () => {
     const data = h.registration("Long");
     h.expectStatus(await api.post("/auth/register", { json: { ...data, name: "z".repeat(101) } }), 400);

@@ -112,7 +112,7 @@ describe("Auth", () => {
       const body = await h.profile(api, user);
       h.expectEqual(
         Object.keys(body).sort(),
-        ["createdAt", "email", "id", "name", "storageLimit", "storageUsed"],
+        ["createdAt", "email", "groupStorageUsed", "id", "name", "storageLimit", "storageUsed"],
         "the fields of the profile",
       );
       h.expectEqual([body.storageUsed, body.storageLimit], [0, 10737418240], "the storage used and the limit");

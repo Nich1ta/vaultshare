@@ -314,12 +314,14 @@ router.get("/me", requireAuth, async (req, res) => {
       `SELECT id, name, email,
           storage_used  AS storageUsed,
           storage_limit AS storageLimit,
-          created_at    AS createdAt
+          created_at    AS createdAt,
+          (SELECT COALESCE(SUM(size), 0) FROM files
+            WHERE owner_id = users.id AND group_id IS NOT NULL) AS groupStorageUsed
    FROM users WHERE id = ?`,
       [req.userId],
     );
     if (!rows[0]) return res.status(404).json({ error: "User not found" });
-    res.json(rows[0]);
+    res.json({ ...rows[0], groupStorageUsed: Number(rows[0].groupStorageUsed) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

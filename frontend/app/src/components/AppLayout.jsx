@@ -194,7 +194,7 @@ export default function AppLayout() {
         </header>
 
         <main>
-          <Outlet />
+          <Outlet context={{ setGroups }} />
         </main>
       </div>
 

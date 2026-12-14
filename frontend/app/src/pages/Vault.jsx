@@ -3,8 +3,10 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import ClippedText from "../components/ClippedText.jsx";
 import Dialog from "../components/Dialog.jsx";
+import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
-import { ChevronIcon, FilesIcon as FolderIcon, GridIcon, ListIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import useViewPreference from "../components/useViewPreference.js";
+import { ChevronIcon, FilesIcon as FolderIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import {
   canPreview,
   createFolder,
@@ -12,10 +14,8 @@ import {
   deleteFolder,
   downloadFile,
   downloadFolderAsZip,
-  fileType,
   formatDate,
   formatFullDate,
-  formatSize,
   listFiles,
   listFolders,
   loadFolderTree,
@@ -36,29 +36,6 @@ import {
   uniqueName,
   uploadFile,
 } from "../vault.js";
-
-const VIEW_KEY = "vaultshare.view";
-
-function readViewPreference() {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
-  } catch {
-    return "grid";
-  }
-}
-
-function TypeBadge({ file }) {
-  const type = fileType(file);
-  return <span className={`type-badge ${type.className}`}>{type.label}</span>;
-}
-
-function Tags({ tags }) {
-  return tags.map((tag) => (
-    <span className="tag" key={tag}>
-      #{tag}
-    </span>
-  ));
-}
 
 function FolderPicker({ tree, currentId, movingId, target, onSelect }) {
   const [filter, setFilter] = useState("");
@@ -152,103 +129,6 @@ function FolderPicker({ tree, currentId, movingId, target, onSelect }) {
   );
 }
 
-function ViewToggle({ view, onChange }) {
-  return (
-    <div className="view-toggle" role="group" aria-label="View">
-      <button
-        className={view === "grid" ? "active" : undefined}
-        aria-pressed={view === "grid"}
-        aria-label="Grid view"
-        title="Grid view"
-        onClick={() => onChange("grid")}
-      >
-        <GridIcon />
-      </button>
-      <button
-        className={view === "list" ? "active" : undefined}
-        aria-pressed={view === "list"}
-        aria-label="List view"
-        title="List view"
-        onClick={() => onChange("list")}
-      >
-        <ListIcon />
-      </button>
-    </div>
-  );
-}
-
-function FileCollection({ files, view, status, onOpen, actionsFor, titleFor, showPath }) {
-  if (view === "grid") {
-    return (
-      <div className="grid">
-        {files.map((file) => (
-          <div className="card file" key={file.id}>
-            <button
-              className="card-main"
-              onClick={() => onOpen(file)}
-              disabled={file.unreadable || Boolean(status)}
-              title={titleFor(file) || undefined}
-            >
-              <TypeBadge file={file} />
-              <ClippedText as="p" className="card-title">
-                {file.name}
-              </ClippedText>
-              <p className="card-meta" title={formatFullDate(file.createdAt)}>
-                {formatSize(file.size)} · {formatDate(file.createdAt)}
-              </p>
-              {showPath && <p className="card-path">in {pathLabel(file.path)}</p>}
-              <Tags tags={file.tags} />
-            </button>
-            <ItemMenu label={file.name} items={actionsFor(file)} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <table className="file-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          {showPath && <th>Location</th>}
-          <th>Size</th>
-          <th>Added</th>
-          <th>
-            <span className="visually-hidden">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {files.map((file) => (
-          <tr key={file.id}>
-            <td className="name-cell">
-              <button
-                className="row-main"
-                onClick={() => onOpen(file)}
-                disabled={file.unreadable || Boolean(status)}
-                title={titleFor(file) || undefined}
-              >
-                <TypeBadge file={file} />
-                <ClippedText className="row-name">{file.name}</ClippedText>
-                <Tags tags={file.tags} />
-              </button>
-            </td>
-            {showPath && <td className="muted">{pathLabel(file.path)}</td>}
-            <td className="muted">{formatSize(file.size)}</td>
-            <td className="muted" title={formatFullDate(file.createdAt)}>
-              {formatDate(file.createdAt)}
-            </td>
-            <td className="actions-cell">
-              <ItemMenu label={file.name} items={actionsFor(file)} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 export default function Vault() {
   const { session, refreshProfile } = useAuth();
   const location = useLocation();
@@ -260,7 +140,7 @@ export default function Vault() {
   const [actionError, setActionError] = useState("");
   const [status, setStatus] = useState("");
   const [dialog, setDialog] = useState(null);
-  const [view, setView] = useState(readViewPreference);
+  const [view, changeView] = useViewPreference();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   const dragDepth = useRef(0);
@@ -307,15 +187,6 @@ export default function Vault() {
     setNewFolderName(null);
     setActionError("");
     navigate("/vault", { state: { path: newPath } });
-  }
-
-  function changeView(next) {
-    setView(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      return;
-    }
   }
 
   function openFolder(folder) {

@@ -8,6 +8,7 @@ export default function ItemMenu({
   triggerClassName = "menu-button",
   className = "item-menu",
   triggerTitle,
+  disabled = false,
   header,
 }) {
   const [open, setOpen] = useState(false);
@@ -34,6 +35,7 @@ export default function ItemMenu({
       <button
         className={triggerClassName}
         title={triggerTitle}
+        disabled={disabled}
         aria-label={`Actions for ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}

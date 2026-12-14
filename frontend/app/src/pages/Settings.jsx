@@ -105,7 +105,7 @@ export default function Settings() {
 
       <section className="settings-card">
         <h3 className="section-label">Storage</h3>
-        <StorageMeter profile={profile} />
+        <StorageMeter profile={profile} detailed />
       </section>
     </>
   );

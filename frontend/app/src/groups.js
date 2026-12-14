@@ -6,6 +6,7 @@
  */
 import { api } from "./api.js";
 import * as c from "./crypto.js";
+import { downloadFile, openFileWithKey, uploadEncrypted } from "./vault.js";
 
 async function openGroup(session, group) {
   if (!group.encryptedGroupKey) return { ...group, name: "Waiting for access", locked: true };
@@ -27,3 +28,42 @@ export async function createGroup(session, name) {
   const group = await api("/groups", { method: "POST", json: { encryptedName, encryptedGroupKey } });
   return { ...group, groupKey, name };
 }
+
+export async function loadGroup(session, groupId) {
+  const group = await api(`/groups/${encodeURIComponent(groupId)}`);
+  return openGroup(session, group);
+}
+
+export async function listGroupFiles(group) {
+  const files = await api(`/files?groupId=${encodeURIComponent(group.id)}`);
+  return Promise.all(files.map((file) => openFileWithKey(group.groupKey, file)));
+}
+
+export function uploadGroupFile(group, file, name) {
+  return uploadEncrypted(group.groupKey, file, name, { groupId: group.id, keyVersion: group.keyVersion });
+}
+
+export async function copyToGroup(group, file, name) {
+  const plaintext = await downloadFile(file);
+  const copy = new File([plaintext], name, { type: file.mimeType });
+  return uploadEncrypted(group.groupKey, copy, name, { groupId: group.id, keyVersion: group.keyVersion }, file.tags);
+}
+
+export async function renameGroup(group, name) {
+  await api(`/groups/${group.id}`, {
+    method: "PATCH",
+    json: { encryptedName: await c.encryptText(name, group.groupKey), keyVersion: group.keyVersion },
+  });
+  return { ...group, name };
+}
+
+export function deleteGroup(group) {
+  return api(`/groups/${group.id}`, { method: "DELETE" });
+}
+
+export const ROLE_LABELS = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  "read-only": "Read-only",
+};

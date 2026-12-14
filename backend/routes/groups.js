@@ -138,6 +138,57 @@ router.get("/:id", async (req, res) => {
   }
 });
 
+router.patch("/:id", async (req, res) => {
+  const { encryptedName, keyVersion } = req.body || {};
+  if (!isString(encryptedName, 2048) || !Number.isInteger(keyVersion)) {
+    return res.status(400).json({ error: "Invalid encryptedName or keyVersion" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [members] = await conn.query(
+      "SELECT role, status FROM group_members WHERE group_id = ? AND user_id = ?",
+      [req.params.id, req.userId],
+    );
+    const me = members[0];
+    if (!me) {
+      await conn.rollback();
+      return res.status(404).json({ error: "Group not found" });
+    }
+    if (me.status !== "active" || (me.role !== "owner" && me.role !== "admin")) {
+      await conn.rollback();
+      return res.status(403).json({ error: "Only the owner or an admin can rename the group" });
+    }
+
+    const [groups] = await conn.query(
+      "SELECT key_version AS keyVersion, needs_rotation AS needsRotation FROM `groups` WHERE id = ? FOR UPDATE",
+      [req.params.id],
+    );
+    if (groups[0].needsRotation) {
+      await conn.rollback();
+      return res.status(409).json({ error: "The group key must be rotated first" });
+    }
+    if (groups[0].keyVersion !== keyVersion) {
+      await conn.rollback();
+      return res.status(409).json({ error: "Outdated group key, reload the group" });
+    }
+
+    await conn.query("UPDATE `groups` SET encrypted_name = ? WHERE id = ?", [
+      encryptedName,
+      req.params.id,
+    ]);
+    await conn.commit();
+    res.json({ id: req.params.id, encryptedName, keyVersion });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    conn.release();
+  }
+});
+
 router.delete("/:id", async (req, res) => {
   try {
     const me = await getMembership(req.params.id, req.userId);
