@@ -7,6 +7,7 @@ import Recover from "./pages/Recover.jsx";
 import Vault from "./pages/Vault.jsx";
 import Group from "./pages/Group.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import Settings from "./pages/Settings.jsx";
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/vault" element={<Vault />} />
           <Route path="/groups/:groupId" element={<Group />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

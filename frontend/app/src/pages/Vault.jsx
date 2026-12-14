@@ -46,7 +46,7 @@ function Tags({ tags }) {
 }
 
 export default function Vault() {
-  const { session } = useAuth();
+  const { session, refreshProfile } = useAuth();
   const [path, setPath] = useState([]);
   const [data, setData] = useState({ key: undefined, folders: [], files: [], error: "" });
   const [newFolderName, setNewFolderName] = useState(null);
@@ -133,6 +133,7 @@ export default function Vault() {
       setActionError(err.message);
     } finally {
       setStatus("");
+      refreshProfile().catch(() => {});
     }
   }
 
@@ -277,6 +278,7 @@ export default function Vault() {
         [listKey(kind)]: current[listKey(kind)].filter((other) => other.id !== item.id),
       }));
       setDialog(null);
+      refreshProfile().catch(() => {});
     } catch (err) {
       setDialog((current) => ({ ...current, error: err.message }));
     } finally {
