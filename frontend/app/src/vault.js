@@ -1,0 +1,172 @@
+/*
+ * Personal vault operations, built on the API client and the crypto module.
+ * Folder names are sealed with the user's public key. Every file has its own
+ * AES key, wrapped with the public key, and its name and tags are encrypted
+ * with that file key. Decryption happens here, in the browser; the server
+ * only ever receives and returns encrypted data.
+ */
+import { api } from "./api.js";
+import * as c from "./crypto.js";
+
+export const MAX_FILE_SIZE = 100 * 1024 * 1024;
+
+async function openFolder(session, folder) {
+  try {
+    return { ...folder, name: await c.openText(folder.encryptedName, session.privateKey) };
+  } catch {
+    return { ...folder, name: "Unreadable folder", unreadable: true };
+  }
+}
+
+async function openFile(session, file) {
+  try {
+    const fileKey = await c.unwrapSymmetricKey(file.encryptedKey, session.privateKey);
+    return {
+      ...file,
+      fileKey,
+      name: await c.decryptText(file.encryptedName, fileKey),
+      tags: await c.decryptTags(file.encryptedTags, fileKey),
+    };
+  } catch {
+    return { ...file, name: "Unreadable file", tags: [], unreadable: true };
+  }
+}
+
+export async function listFolders(session, parentId) {
+  const query = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
+  const folders = await api(`/folders${query}`);
+  return Promise.all(folders.map((folder) => openFolder(session, folder)));
+}
+
+export async function listFiles(session, folderId) {
+  const query = folderId ? `?folderId=${encodeURIComponent(folderId)}` : "";
+  const files = await api(`/files${query}`);
+  return Promise.all(files.map((file) => openFile(session, file)));
+}
+
+export async function createFolder(session, name, parentId) {
+  const folder = await api("/folders", {
+    method: "POST",
+    json: {
+      encryptedName: await c.sealText(name, session.publicKey),
+      parentId: parentId || null,
+    },
+  });
+  return { ...folder, name };
+}
+
+export function uniqueName(name, takenNames) {
+  if (!takenNames.has(name)) return name;
+  const dot = name.lastIndexOf(".");
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const extension = dot > 0 ? name.slice(dot) : "";
+  let copy = 2;
+  while (takenNames.has(`${base} (${copy})${extension}`)) copy++;
+  return `${base} (${copy})${extension}`;
+}
+
+export async function uploadFile(session, file, folderId, name = file.name) {
+  if (file.size + 16 > MAX_FILE_SIZE) throw new Error(`${name} is bigger than 100 MB`);
+
+  const data = new Uint8Array(await file.arrayBuffer());
+  const { fileKey, iv, ciphertext, sha256 } = await c.encryptFile(data);
+  const metadata = {
+    encryptedName: await c.encryptText(name, fileKey),
+    mimeType: file.type || "application/octet-stream",
+    iv,
+    sha256,
+    encryptedKey: await c.wrapSymmetricKey(fileKey, session.publicKey),
+    ...(folderId && { folderId }),
+  };
+
+  const form = new FormData();
+  form.append("metadata", JSON.stringify(metadata));
+  form.append("file", new Blob([ciphertext]), "encrypted");
+  const created = await api("/files", { method: "POST", form });
+  return { ...created, fileKey, name, tags: [] };
+}
+
+export async function renameFile(file, name) {
+  await api(`/files/${file.id}`, {
+    method: "PATCH",
+    json: { encryptedName: await c.encryptText(name, file.fileKey) },
+  });
+  return { ...file, name };
+}
+
+export async function renameFolder(session, folder, name) {
+  await api(`/folders/${folder.id}`, {
+    method: "PATCH",
+    json: { encryptedName: await c.sealText(name, session.publicKey) },
+  });
+  return { ...folder, name };
+}
+
+export function deleteFile(file) {
+  return api(`/files/${file.id}`, { method: "DELETE" });
+}
+
+export function deleteFolder(folder) {
+  return api(`/folders/${folder.id}`, { method: "DELETE" });
+}
+
+export async function downloadFile(file) {
+  const res = await api(`/files/${file.id}/content`, { raw: true });
+  const ciphertext = new Uint8Array(await res.arrayBuffer());
+  await c.checkIntegrity(ciphertext, file.sha256);
+  const plaintext = await c.decryptFile(ciphertext, file.fileKey, file.iv);
+  return new Blob([plaintext], { type: file.mimeType });
+}
+
+const PREVIEWABLE_TYPES = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "text/plain",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/ogg",
+  "video/mp4",
+  "video/webm",
+]);
+
+export function canPreview(file) {
+  return PREVIEWABLE_TYPES.has(file.mimeType);
+}
+
+export function showInTab(blob, file, tab) {
+  const url = URL.createObjectURL(new Blob([blob], { type: file.mimeType }));
+  tab.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function formatSize(bytes) {
+  const units = ["B", "KB", "MB", "GB"];
+  let value = Number(bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+}
+
+export function formatDate(text) {
+  return new Date(text).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}

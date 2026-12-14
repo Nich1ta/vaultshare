@@ -43,7 +43,6 @@ export default function AppLayout() {
         <header className="topbar">
           <input type="search" placeholder="Search files..." aria-label="Search files" />
           <span className="badge">End-to-end encrypted</span>
-          <button>+ Upload</button>
         </header>
 
         <main>
