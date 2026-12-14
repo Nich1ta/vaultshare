@@ -760,9 +760,11 @@ button.danger:hover {
 }
 
 .view-toggle button {
+  display: flex;
+  align-items: center;
   margin: 0;
   border-radius: 0;
-  padding: 8px 12px;
+  padding: 8px 10px;
   background: var(--surface);
   color: var(--text-muted);
 }
@@ -960,8 +962,17 @@ button.link-inline:hover {
   padding-top: 16px;
 }
 
-.storage-meter {
-  margin-bottom: 16px;
+.storage-section {
+  padding: 0 4px 16px;
+}
+
+.storage-label {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .storage-bar {
@@ -992,16 +1003,27 @@ button.link-inline:hover {
   color: var(--text-muted);
 }
 
-.account {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+.account-menu {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
-.account-user {
+.account {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.account:hover,
+.account[aria-expanded="true"] {
+  background: var(--background);
 }
 
 .avatar {
@@ -1018,60 +1040,62 @@ button.link-inline:hover {
 }
 
 .account-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
 }
 
-.account-text p {
-  margin: 0;
+.account-name,
+.account-email {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .account-name {
-  font-weight: 600;
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .account-email {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
-.account-actions {
-  display: flex;
-  border-top: 1px solid var(--border);
+.account-menu .menu {
+  left: 0;
+  right: 0;
 }
 
-.account-actions a,
-.account-actions button {
-  flex: 1;
-  display: flex;
+.menu-header {
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.menu.menu-up {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 4px;
+}
+
+.badge.secure {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
-  margin: 0;
-  padding: 8px;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.85rem;
-  text-decoration: none;
-  border-radius: 0;
 }
 
-.account-actions a {
-  border-right: 1px solid var(--border);
-}
-
-.account-actions a:hover,
-.account-actions button:hover {
-  background: var(--background);
-  color: inherit;
-}
-
-.account-actions a.active {
+.card-path {
+  margin-top: 6px !important;
+  font-size: 0.8rem;
   color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hint {
@@ -1102,4 +1126,21 @@ button.link-inline:hover {
 
 .details dd {
   margin: 0;
+}
+
+.view-toggle button + button {
+  border-left: 1px solid var(--border);
+}
+
+button.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-header-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #333;
 }

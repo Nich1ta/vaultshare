@@ -5,10 +5,12 @@
  * with that file key. Decryption happens here, in the browser; the server
  * only ever receives and returns encrypted data.
  */
+import { zipSync } from "fflate";
 import { api } from "./api.js";
 import * as c from "./crypto.js";
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024;
+export const MAX_ZIP_SIZE = 500 * 1024 * 1024;
 
 async function openFolder(session, folder) {
   try {
@@ -42,6 +44,45 @@ export async function listFiles(session, folderId) {
   const query = folderId ? `?folderId=${encodeURIComponent(folderId)}` : "";
   const files = await api(`/files${query}`);
   return Promise.all(files.map((file) => openFile(session, file)));
+}
+
+export async function loadVaultIndex(session) {
+  const folders = [];
+  const files = [];
+  let level = [{ id: null, path: [] }];
+  while (level.length > 0) {
+    const results = await Promise.all(
+      level.map(async (parent) => {
+        const [subfolders, inside] = await Promise.all([
+          listFolders(session, parent.id),
+          listFiles(session, parent.id),
+        ]);
+        return { parent, subfolders, inside };
+      }),
+    );
+    level = [];
+    for (const { parent, subfolders, inside } of results) {
+      for (const file of inside) files.push({ ...file, path: parent.path });
+      for (const folder of subfolders) {
+        const fullPath = [...parent.path, { id: folder.id, name: folder.name }];
+        folders.push({ ...folder, path: parent.path, fullPath });
+        level.push({ id: folder.id, path: fullPath });
+      }
+    }
+  }
+  return { folders, files };
+}
+
+export function matchesQuery(item, query) {
+  const needle = query.toLowerCase();
+  return (
+    item.name.toLowerCase().includes(needle) ||
+    (item.tags || []).some((tag) => tag.toLowerCase().includes(needle))
+  );
+}
+
+export function pathLabel(path) {
+  return ["My files", ...path.map((folder) => folder.name)].join(" / ");
 }
 
 export async function createFolder(session, name, parentId) {
@@ -141,6 +182,78 @@ export function showInTab(blob, file, tab) {
   const url = URL.createObjectURL(new Blob([blob], { type: file.mimeType }));
   tab.location.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export function safeFileName(name) {
+  const cleaned = Array.from(name, (char) =>
+    char.charCodeAt(0) < 32 || '/\\:*?"<>|'.includes(char) ? "_" : char,
+  ).join("");
+  return /^\.*$/.test(cleaned) ? "_" : cleaned;
+}
+
+function nextName(name, takenByFolder, prefix) {
+  if (!takenByFolder.has(prefix)) takenByFolder.set(prefix, new Set());
+  const taken = takenByFolder.get(prefix);
+  const unique = uniqueName(safeFileName(name), taken);
+  taken.add(unique);
+  return unique;
+}
+
+async function collectFolder(session, folder) {
+  const files = [];
+  const emptyFolders = [];
+  const takenByFolder = new Map();
+  let level = [{ id: folder.id, prefix: `${safeFileName(folder.name)}/` }];
+  while (level.length > 0) {
+    const results = await Promise.all(
+      level.map(async (parent) => {
+        const [subfolders, inside] = await Promise.all([
+          listFolders(session, parent.id),
+          listFiles(session, parent.id),
+        ]);
+        return { parent, subfolders, inside };
+      }),
+    );
+    level = [];
+    for (const { parent, subfolders, inside } of results) {
+      if (subfolders.length === 0 && inside.length === 0) emptyFolders.push(parent.prefix);
+      for (const sub of subfolders) {
+        level.push({ id: sub.id, prefix: `${parent.prefix}${nextName(sub.name, takenByFolder, parent.prefix)}/` });
+      }
+      for (const file of inside) {
+        files.push({ file, zipPath: parent.prefix + nextName(file.name, takenByFolder, parent.prefix) });
+      }
+    }
+  }
+  return { files, emptyFolders };
+}
+
+export async function downloadFolderAsZip(session, folder, onProgress) {
+  const { files, emptyFolders } = await collectFolder(session, folder);
+  const readable = files.filter(({ file }) => !file.unreadable);
+  const skipped = files.filter(({ file }) => file.unreadable).map(({ zipPath }) => zipPath);
+
+  const total = readable.reduce((sum, { file }) => sum + Number(file.size), 0);
+  if (total > MAX_ZIP_SIZE) {
+    throw new Error(
+      `This folder holds ${formatSize(total)}: folders up to ${formatSize(MAX_ZIP_SIZE)} can be downloaded as a .zip`,
+    );
+  }
+
+  const entries = {};
+  for (const prefix of emptyFolders) entries[prefix] = new Uint8Array(0);
+  for (const [position, { file, zipPath }] of readable.entries()) {
+    onProgress(position + 1, readable.length, file.name);
+    try {
+      const plaintext = new Uint8Array(await (await downloadFile(file)).arrayBuffer());
+      entries[zipPath] = [plaintext, { mtime: new Date(file.createdAt) }];
+    } catch {
+      skipped.push(zipPath);
+    }
+  }
+
+  const zipped = zipSync(entries, { level: 0 });
+  return { blob: new Blob([zipped], { type: "application/zip" }), skipped };
 }
 
 export function saveBlob(blob, name) {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { createGroup, listGroups } from "../groups.js";
 import Dialog from "./Dialog.jsx";
+import ItemMenu from "./ItemMenu.jsx";
 import StorageMeter from "./StorageMeter.jsx";
 import {
   ActivityIcon,
@@ -10,9 +11,7 @@ import {
   FilesIcon,
   GroupIcon,
   LockIcon,
-  LogoutIcon,
   PlusIcon,
-  SettingsIcon,
   StarIcon,
 } from "./Icons.jsx";
 
@@ -28,6 +27,10 @@ function ComingSoon({ icon, children }) {
 export default function AppLayout() {
   const { session, profile, refreshProfile, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const onVault = location.pathname === "/vault";
+  const query = onVault ? searchParams.get("q") || "" : "";
   const [groups, setGroups] = useState(null);
   const [newGroup, setNewGroup] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -50,6 +53,11 @@ export default function AppLayout() {
   function logout() {
     signOut();
     navigate("/login");
+  }
+
+  function changeSearch(value) {
+    if (onVault) setSearchParams(value ? { q: value } : {}, { replace: true, state: location.state });
+    else navigate(value ? `/vault?q=${encodeURIComponent(value)}` : "/vault");
   }
 
   function closeNewGroup() {
@@ -121,38 +129,58 @@ export default function AppLayout() {
         </nav>
 
         <div className="sidebar-footer">
-          <StorageMeter profile={profile} />
-
-          <div className="account">
-            <div className="account-user">
-              <span className="avatar" aria-hidden="true">
-                {name.trim().charAt(0).toUpperCase()}
-              </span>
-              <div className="account-text">
-                <p className="account-name">{name}</p>
-                <p className="account-email" title={email}>
-                  {email}
-                </p>
-              </div>
-            </div>
-            <div className="account-actions">
-              <NavLink to="/settings">
-                <SettingsIcon />
-                Settings
-              </NavLink>
-              <button onClick={logout}>
-                <LogoutIcon />
-                Log out
-              </button>
-            </div>
+          <div className="storage-section">
+            <p className="storage-label">Storage</p>
+            <StorageMeter profile={profile} />
           </div>
+
+          <ItemMenu
+            className="item-menu account-menu"
+            triggerClassName="account"
+            label="your account"
+            placement="up"
+            triggerTitle={`${name}\n${email}`}
+            header={
+              <>
+                <span className="menu-header-name">{name}</span>
+                {email}
+              </>
+            }
+            trigger={
+              <>
+                <span className="avatar" aria-hidden="true">
+                  {name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="account-text">
+                  <span className="account-name">{name}</span>
+                  <span className="account-email">{email}</span>
+                </span>
+              </>
+            }
+            items={[
+              { label: "Settings", onClick: () => navigate("/settings") },
+              { label: "Log out", onClick: logout },
+            ]}
+          />
         </div>
       </aside>
 
       <div className="content">
         <header className="topbar">
-          <input type="search" placeholder="Search files..." aria-label="Search files" />
-          <span className="badge">End-to-end encrypted</span>
+          <input
+            type="search"
+            placeholder="Search all your files and tags..."
+            aria-label="Search files"
+            value={query}
+            onChange={(event) => changeSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") changeSearch("");
+            }}
+          />
+          <span className="badge secure">
+            <LockIcon size={14} />
+            End-to-end encrypted
+          </span>
         </header>
 
         <main>

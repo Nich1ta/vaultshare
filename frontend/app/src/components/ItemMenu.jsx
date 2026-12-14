@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
-export default function ItemMenu({ label, items }) {
+export default function ItemMenu({
+  label,
+  items,
+  placement = "down",
+  trigger = "⋯",
+  triggerClassName = "menu-button",
+  className = "item-menu",
+  triggerTitle,
+  header,
+}) {
   const [open, setOpen] = useState(false);
   const container = useRef(null);
 
@@ -21,18 +30,24 @@ export default function ItemMenu({ label, items }) {
   }, [open]);
 
   return (
-    <div className="item-menu" ref={container}>
+    <div className={className} ref={container}>
       <button
-        className="menu-button"
+        className={triggerClassName}
+        title={triggerTitle}
         aria-label={`Actions for ${label}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        ⋯
+        {trigger}
       </button>
       {open && (
-        <ul className="menu" role="menu">
+        <ul className={placement === "up" ? "menu menu-up" : "menu"} role="menu">
+          {header && (
+            <li className="menu-header" role="presentation">
+              {header}
+            </li>
+          )}
           {items.map((item) => (
             <li key={item.label}>
               <button

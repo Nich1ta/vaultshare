@@ -65,9 +65,9 @@ export function GroupIcon() {
   );
 }
 
-export function LockIcon() {
+export function LockIcon({ size }) {
   return (
-    <Icon>
+    <Icon size={size}>
       <rect x="3" y="11" width="18" height="11" rx="2" />
       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </Icon>
@@ -105,6 +105,40 @@ export function PlusIcon() {
     <Icon size={16}>
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
+    </Icon>
+  );
+}
+
+export function GridIcon() {
+  return (
+    <Icon size={16}>
+      <rect x="3" y="3" width="7" height="7" />
+      <rect x="14" y="3" width="7" height="7" />
+      <rect x="14" y="14" width="7" height="7" />
+      <rect x="3" y="14" width="7" height="7" />
+    </Icon>
+  );
+}
+
+export function ListIcon() {
+  return (
+    <Icon size={16}>
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <line x1="3" y1="6" x2="3.01" y2="6" />
+      <line x1="3" y1="12" x2="3.01" y2="12" />
+      <line x1="3" y1="18" x2="3.01" y2="18" />
+    </Icon>
+  );
+}
+
+export function UploadIcon() {
+  return (
+    <Icon size={16}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="17 8 12 3 7 8" />
+      <line x1="12" y1="3" x2="12" y2="15" />
     </Icon>
   );
 }

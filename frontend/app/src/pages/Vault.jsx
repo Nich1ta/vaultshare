@@ -1,21 +1,28 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import Dialog from "../components/Dialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
+import { GridIcon, ListIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import {
   canPreview,
   createFolder,
   deleteFile,
   deleteFolder,
   downloadFile,
+  downloadFolderAsZip,
   fileType,
   formatDate,
   formatFullDate,
   formatSize,
   listFiles,
   listFolders,
+  loadVaultIndex,
+  matchesQuery,
+  pathLabel,
   renameFile,
   renameFolder,
+  safeFileName,
   saveBlob,
   showInTab,
   uniqueName,
@@ -45,9 +52,106 @@ function Tags({ tags }) {
   ));
 }
 
+function ViewToggle({ view, onChange }) {
+  return (
+    <div className="view-toggle" role="group" aria-label="View">
+      <button
+        className={view === "grid" ? "active" : undefined}
+        aria-pressed={view === "grid"}
+        aria-label="Grid view"
+        title="Grid view"
+        onClick={() => onChange("grid")}
+      >
+        <GridIcon />
+      </button>
+      <button
+        className={view === "list" ? "active" : undefined}
+        aria-pressed={view === "list"}
+        aria-label="List view"
+        title="List view"
+        onClick={() => onChange("list")}
+      >
+        <ListIcon />
+      </button>
+    </div>
+  );
+}
+
+function FileCollection({ files, view, status, onOpen, actionsFor, titleFor, showPath }) {
+  if (view === "grid") {
+    return (
+      <div className="grid">
+        {files.map((file) => (
+          <div className="card file" key={file.id}>
+            <button
+              className="card-main"
+              onClick={() => onOpen(file)}
+              disabled={file.unreadable || Boolean(status)}
+              title={titleFor(file)}
+            >
+              <TypeBadge file={file} />
+              <p className="card-title">{file.name}</p>
+              <p className="card-meta" title={formatFullDate(file.createdAt)}>
+                {formatSize(file.size)} · {formatDate(file.createdAt)}
+              </p>
+              {showPath && <p className="card-path">in {pathLabel(file.path)}</p>}
+              <Tags tags={file.tags} />
+            </button>
+            <ItemMenu label={file.name} items={actionsFor(file)} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <table className="file-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          {showPath && <th>Location</th>}
+          <th>Size</th>
+          <th>Added</th>
+          <th>
+            <span className="visually-hidden">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {files.map((file) => (
+          <tr key={file.id}>
+            <td className="name-cell">
+              <button
+                className="row-main"
+                onClick={() => onOpen(file)}
+                disabled={file.unreadable || Boolean(status)}
+                title={titleFor(file)}
+              >
+                <TypeBadge file={file} />
+                <span className="row-name">{file.name}</span>
+                <Tags tags={file.tags} />
+              </button>
+            </td>
+            {showPath && <td className="muted">{pathLabel(file.path)}</td>}
+            <td className="muted">{formatSize(file.size)}</td>
+            <td className="muted" title={formatFullDate(file.createdAt)}>
+              {formatDate(file.createdAt)}
+            </td>
+            <td className="actions-cell">
+              <ItemMenu label={file.name} items={actionsFor(file)} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export default function Vault() {
   const { session, refreshProfile } = useAuth();
-  const [path, setPath] = useState([]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const path = location.state?.path ?? [];
   const [data, setData] = useState({ key: undefined, folders: [], files: [], error: "" });
   const [newFolderName, setNewFolderName] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -58,6 +162,10 @@ export default function Vault() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   const dragDepth = useRef(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = (searchParams.get("q") || "").trim();
+  const searching = query.length > 0;
+  const [index, setIndex] = useState({ ready: false, folders: [], files: [], error: "" });
 
   const folderId = path.length ? path[path.length - 1].id : null;
   const currentName = path.length ? path[path.length - 1].name : "My files";
@@ -78,6 +186,27 @@ export default function Vault() {
     };
   }, [session, folderId]);
 
+  useEffect(() => {
+    if (!searching) return;
+    let cancelled = false;
+    loadVaultIndex(session)
+      .then(({ folders, files }) => {
+        if (!cancelled) setIndex({ ready: true, folders, files, error: "" });
+      })
+      .catch((err) => {
+        if (!cancelled) setIndex({ ready: true, folders: [], files: [], error: err.message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, searching]);
+
+  function goTo(newPath) {
+    setNewFolderName(null);
+    setActionError("");
+    navigate("/vault", { state: { path: newPath } });
+  }
+
   function changeView(next) {
     setView(next);
     try {
@@ -88,9 +217,7 @@ export default function Vault() {
   }
 
   function openFolder(folder) {
-    setNewFolderName(null);
-    setActionError("");
-    setPath([...path, { id: folder.id, name: folder.name }]);
+    goTo([...path, { id: folder.id, name: folder.name }]);
   }
 
   async function submitNewFolder(event) {
@@ -148,14 +275,14 @@ export default function Vault() {
   }
 
   function handleDragEnter(event) {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event) || searching) return;
     event.preventDefault();
     dragDepth.current++;
     setDragging(true);
   }
 
   function handleDragOver(event) {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event) || searching) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = status ? "none" : "copy";
   }
@@ -170,7 +297,7 @@ export default function Vault() {
   }
 
   function handleDrop(event) {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event) || searching) return;
     event.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
@@ -217,6 +344,27 @@ export default function Vault() {
     setStatus(`Downloading and decrypting ${file.name}...`);
     try {
       saveBlob(await downloadFile(file), file.name);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setStatus("");
+    }
+  }
+
+  async function handleZip(folder) {
+    setActionError("");
+    setStatus(`Preparing ${folder.name}.zip...`);
+    try {
+      const { blob, skipped } = await downloadFolderAsZip(session, folder, (current, total, name) =>
+        setStatus(`Downloading and decrypting ${current} of ${total}: ${name}`),
+      );
+      saveBlob(blob, `${safeFileName(folder.name)}.zip`);
+      if (skipped.length > 0) {
+        setActionError(
+          `${skipped.length} file${skipped.length === 1 ? " was" : "s were"} left out because ` +
+            `${skipped.length === 1 ? "it" : "they"} couldn't be verified or decrypted: ${skipped.join(", ")}`,
+        );
+      }
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -305,6 +453,7 @@ export default function Vault() {
     if (folder.unreadable) return [deleteAction("folder", folder)];
     return [
       { label: "Open", onClick: () => openFolder(folder) },
+      { label: "Download as .zip", onClick: () => handleZip(folder) },
       renameAction("folder", folder),
       deleteAction("folder", folder),
     ];
@@ -320,12 +469,88 @@ export default function Vault() {
     ];
   }
 
+  function searchFileActions(file) {
+    if (file.unreadable) return [{ label: "Show in folder", onClick: () => goTo(file.path) }];
+    return [
+      ...(canPreview(file) ? [{ label: "Open in new tab", onClick: () => handleOpen(file) }] : []),
+      { label: "Download", onClick: () => handleDownload(file) },
+      { label: "Show in folder", onClick: () => goTo(file.path) },
+    ];
+  }
+
   function openTitle(file) {
     if (file.unreadable) return "This file can't be decrypted";
     return canPreview(file) ? `Open ${file.name} in a new tab` : `Download ${file.name}`;
   }
 
   const isEmpty = !data.error && data.folders.length === 0 && data.files.length === 0;
+  const folderResults = searching ? index.folders.filter((folder) => matchesQuery(folder, query)) : [];
+  const fileResults = searching ? index.files.filter((file) => matchesQuery(file, query)) : [];
+
+  if (searching) {
+    return (
+      <div className="vault">
+        <div className="toolbar">
+          <h2 className="breadcrumb">Results for &ldquo;{query}&rdquo;</h2>
+          <div className="toolbar-actions">
+            <ViewToggle view={view} onChange={changeView} />
+            <button className="secondary" onClick={() => setSearchParams({}, { replace: true, state: location.state })}>
+              Clear search
+            </button>
+          </div>
+        </div>
+
+        {status && <p className="status">{status}</p>}
+        {actionError && <p className="error">{actionError}</p>}
+        {index.error && <p className="error">{index.error}</p>}
+
+        {!index.ready ? (
+          <p className="empty">Decrypting your vault to search it...</p>
+        ) : (
+          <>
+            {folderResults.length > 0 && (
+              <>
+                <h3 className="section-label">Folders · {folderResults.length}</h3>
+                <div className="grid">
+                  {folderResults.map((folder) => (
+                    <div className="card folder" key={folder.id}>
+                      <button className="card-main" onClick={() => goTo(folder.fullPath)} title={folder.name}>
+                        <span className="type-badge type-folder">Folder</span>
+                        <p className="card-title">{folder.name}</p>
+                        <p className="card-path">in {pathLabel(folder.path)}</p>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {fileResults.length > 0 && (
+              <>
+                <h3 className="section-label">Files · {fileResults.length}</h3>
+                <FileCollection
+                  files={fileResults}
+                  view={view}
+                  status={status}
+                  onOpen={handleOpen}
+                  actionsFor={searchFileActions}
+                  titleFor={openTitle}
+                  showPath
+                />
+              </>
+            )}
+
+            {!index.error && folderResults.length === 0 && fileResults.length === 0 && (
+              <div className="empty-drop">
+                <p className="empty-title">No matches</p>
+                <p>Nothing in your vault has a name or tag containing &ldquo;{query}&rdquo;.</p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -337,13 +562,13 @@ export default function Vault() {
     >
       <div className="toolbar">
         <nav className="breadcrumb" aria-label="Folder path">
-          {crumbs.map((crumb, index) => (
+          {crumbs.map((crumb, position) => (
             <span key={crumb.id ?? "root"}>
-              {index > 0 && <span className="crumb-separator"> / </span>}
-              {index === crumbs.length - 1 ? (
+              {position > 0 && <span className="crumb-separator"> / </span>}
+              {position === crumbs.length - 1 ? (
                 <span aria-current="page">{crumb.name}</span>
               ) : (
-                <button className="link crumb-parent" onClick={() => setPath(path.slice(0, index))}>
+                <button className="link crumb-parent" onClick={() => goTo(path.slice(0, position))}>
                   {crumb.name}
                 </button>
               )}
@@ -351,29 +576,16 @@ export default function Vault() {
           ))}
         </nav>
         <div className="toolbar-actions">
-          <div className="view-toggle" role="group" aria-label="View">
-            <button
-              className={view === "grid" ? "active" : undefined}
-              aria-pressed={view === "grid"}
-              onClick={() => changeView("grid")}
-            >
-              Grid
-            </button>
-            <button
-              className={view === "list" ? "active" : undefined}
-              aria-pressed={view === "list"}
-              onClick={() => changeView("list")}
-            >
-              List
-            </button>
-          </div>
+          <ViewToggle view={view} onChange={changeView} />
           {newFolderName === null && (
-            <button className="secondary" onClick={() => setNewFolderName("")}>
-              + New folder
+            <button className="secondary with-icon" onClick={() => setNewFolderName("")}>
+              <PlusIcon />
+              New folder
             </button>
           )}
-          <button onClick={() => fileInput.current.click()} disabled={Boolean(status)}>
-            + Upload
+          <button className="with-icon" onClick={() => fileInput.current.click()} disabled={Boolean(status)}>
+            <UploadIcon />
+            Upload
           </button>
           <input ref={fileInput} type="file" multiple hidden onChange={handleFileInput} />
         </div>
@@ -434,66 +646,14 @@ export default function Vault() {
           {data.files.length > 0 && (
             <>
               <h3 className="section-label">Files · {data.files.length}</h3>
-              {view === "grid" ? (
-                <div className="grid">
-                  {data.files.map((file) => (
-                    <div className="card file" key={file.id}>
-                      <button
-                        className="card-main"
-                        onClick={() => handleOpen(file)}
-                        disabled={file.unreadable || Boolean(status)}
-                        title={openTitle(file)}
-                      >
-                        <TypeBadge file={file} />
-                        <p className="card-title">{file.name}</p>
-                        <p className="card-meta" title={formatFullDate(file.createdAt)}>
-                          {formatSize(file.size)} · {formatDate(file.createdAt)}
-                        </p>
-                        <Tags tags={file.tags} />
-                      </button>
-                      <ItemMenu label={file.name} items={fileActions(file)} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <table className="file-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Size</th>
-                      <th>Added</th>
-                      <th>
-                        <span className="visually-hidden">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.files.map((file) => (
-                      <tr key={file.id}>
-                        <td className="name-cell">
-                          <button
-                            className="row-main"
-                            onClick={() => handleOpen(file)}
-                            disabled={file.unreadable || Boolean(status)}
-                            title={openTitle(file)}
-                          >
-                            <TypeBadge file={file} />
-                            <span className="row-name">{file.name}</span>
-                            <Tags tags={file.tags} />
-                          </button>
-                        </td>
-                        <td className="muted">{formatSize(file.size)}</td>
-                        <td className="muted" title={formatFullDate(file.createdAt)}>
-                          {formatDate(file.createdAt)}
-                        </td>
-                        <td className="actions-cell">
-                          <ItemMenu label={file.name} items={fileActions(file)} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+              <FileCollection
+                files={data.files}
+                view={view}
+                status={status}
+                onOpen={handleOpen}
+                actionsFor={fileActions}
+                titleFor={openTitle}
+              />
             </>
           )}
 
