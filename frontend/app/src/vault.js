@@ -164,9 +164,36 @@ export function formatSize(bytes) {
 }
 
 export function formatDate(text) {
-  return new Date(text).toLocaleDateString("en-GB", {
+  const date = new Date(text);
+  const today = new Date();
+  const startOfDay = (day) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const days = Math.round((startOfDay(today) - startOfDay(date)) / 86400000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
-    year: "numeric",
+    ...(date.getFullYear() !== today.getFullYear() && { year: "numeric" }),
   });
+}
+
+export function formatFullDate(text) {
+  return new Date(text).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });
+}
+
+const TYPE_RULES = [
+  [/^application\/pdf$/, "PDF", "type-pdf"],
+  [/^image\//, "IMG", "type-image"],
+  [/^video\//, "VID", "type-video"],
+  [/^audio\//, "AUD", "type-audio"],
+  [/zip|rar|7z|tar|gzip|compressed/, "ZIP", "type-archive"],
+  [/spreadsheet|excel|csv/, "XLS", "type-sheet"],
+  [/presentation|powerpoint/, "PPT", "type-slides"],
+  [/word|document|rtf/, "DOC", "type-doc"],
+  [/^text\//, "TXT", "type-text"],
+];
+
+export function fileType(file) {
+  const rule = TYPE_RULES.find(([pattern]) => pattern.test(file.mimeType || ""));
+  return rule ? { label: rule[1], className: rule[2] } : { label: "FILE", className: "type-other" };
 }

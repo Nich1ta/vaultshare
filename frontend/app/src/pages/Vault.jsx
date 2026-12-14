@@ -8,7 +8,9 @@ import {
   deleteFile,
   deleteFolder,
   downloadFile,
+  fileType,
   formatDate,
+  formatFullDate,
   formatSize,
   listFiles,
   listFolders,
@@ -20,6 +22,29 @@ import {
   uploadFile,
 } from "../vault.js";
 
+const VIEW_KEY = "vaultshare.view";
+
+function readViewPreference() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+function TypeBadge({ file }) {
+  const type = fileType(file);
+  return <span className={`type-badge ${type.className}`}>{type.label}</span>;
+}
+
+function Tags({ tags }) {
+  return tags.map((tag) => (
+    <span className="tag" key={tag}>
+      #{tag}
+    </span>
+  ));
+}
+
 export default function Vault() {
   const { session } = useAuth();
   const [path, setPath] = useState([]);
@@ -29,10 +54,15 @@ export default function Vault() {
   const [actionError, setActionError] = useState("");
   const [status, setStatus] = useState("");
   const [dialog, setDialog] = useState(null);
+  const [view, setView] = useState(readViewPreference);
+  const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
+  const dragDepth = useRef(0);
 
   const folderId = path.length ? path[path.length - 1].id : null;
+  const currentName = path.length ? path[path.length - 1].name : "My files";
   const loading = data.key !== folderId;
+  const crumbs = [{ id: null, name: "My files" }, ...path];
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +78,15 @@ export default function Vault() {
     };
   }, [session, folderId]);
 
+  function changeView(next) {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      return;
+    }
+  }
+
   function openFolder(folder) {
     setNewFolderName(null);
     setActionError("");
@@ -58,6 +97,10 @@ export default function Vault() {
     event.preventDefault();
     const name = newFolderName.trim();
     if (!name) return;
+    if (data.folders.some((folder) => folder.name === name)) {
+      setActionError("A folder with this name already exists here.");
+      return;
+    }
     setBusy(true);
     setActionError("");
     try {
@@ -71,9 +114,7 @@ export default function Vault() {
     }
   }
 
-  async function handleUpload(event) {
-    const chosen = [...event.target.files];
-    event.target.value = "";
+  async function uploadFiles(chosen) {
     if (chosen.length === 0) return;
     const target = folderId;
     const takenNames = new Set(data.files.map((file) => file.name));
@@ -92,6 +133,60 @@ export default function Vault() {
       setActionError(err.message);
     } finally {
       setStatus("");
+    }
+  }
+
+  function handleFileInput(event) {
+    const chosen = [...event.target.files];
+    event.target.value = "";
+    uploadFiles(chosen);
+  }
+
+  function hasFiles(event) {
+    return [...event.dataTransfer.types].includes("Files");
+  }
+
+  function handleDragEnter(event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth.current++;
+    setDragging(true);
+  }
+
+  function handleDragOver(event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = status ? "none" : "copy";
+  }
+
+  function handleDragLeave(event) {
+    if (!hasFiles(event)) return;
+    dragDepth.current--;
+    if (dragDepth.current <= 0) {
+      dragDepth.current = 0;
+      setDragging(false);
+    }
+  }
+
+  function handleDrop(event) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    if (status) return;
+
+    const dropped = [];
+    let skipped = 0;
+    for (const item of event.dataTransfer.items) {
+      if (item.kind !== "file") continue;
+      const entry = item.webkitGetAsEntry?.();
+      const file = item.getAsFile();
+      if (!file || entry?.isDirectory) skipped++;
+      else dropped.push(file);
+    }
+    uploadFiles(dropped);
+    if (skipped > 0) {
+      setActionError("Folders can't be dropped: open them and drop the files inside instead.");
     }
   }
 
@@ -223,23 +318,53 @@ export default function Vault() {
     ];
   }
 
+  function openTitle(file) {
+    if (file.unreadable) return "This file can't be decrypted";
+    return canPreview(file) ? `Open ${file.name} in a new tab` : `Download ${file.name}`;
+  }
+
+  const isEmpty = !data.error && data.folders.length === 0 && data.files.length === 0;
+
   return (
-    <>
+    <div
+      className="vault"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <div className="toolbar">
         <nav className="breadcrumb" aria-label="Folder path">
-          <button className="link" onClick={() => setPath([])}>
-            My files
-          </button>
-          {path.map((folder, index) => (
-            <span key={folder.id}>
-              {" / "}
-              <button className="link" onClick={() => setPath(path.slice(0, index + 1))}>
-                {folder.name}
-              </button>
+          {crumbs.map((crumb, index) => (
+            <span key={crumb.id ?? "root"}>
+              {index > 0 && <span className="crumb-separator"> / </span>}
+              {index === crumbs.length - 1 ? (
+                <span aria-current="page">{crumb.name}</span>
+              ) : (
+                <button className="link crumb-parent" onClick={() => setPath(path.slice(0, index))}>
+                  {crumb.name}
+                </button>
+              )}
             </span>
           ))}
         </nav>
         <div className="toolbar-actions">
+          <div className="view-toggle" role="group" aria-label="View">
+            <button
+              className={view === "grid" ? "active" : undefined}
+              aria-pressed={view === "grid"}
+              onClick={() => changeView("grid")}
+            >
+              Grid
+            </button>
+            <button
+              className={view === "list" ? "active" : undefined}
+              aria-pressed={view === "list"}
+              onClick={() => changeView("list")}
+            >
+              List
+            </button>
+          </div>
           {newFolderName === null && (
             <button className="secondary" onClick={() => setNewFolderName("")}>
               + New folder
@@ -248,7 +373,7 @@ export default function Vault() {
           <button onClick={() => fileInput.current.click()} disabled={Boolean(status)}>
             + Upload
           </button>
-          <input ref={fileInput} type="file" multiple hidden onChange={handleUpload} />
+          <input ref={fileInput} type="file" multiple hidden onChange={handleFileInput} />
         </div>
       </div>
 
@@ -257,6 +382,7 @@ export default function Vault() {
           <input
             autoFocus
             placeholder="Folder name"
+            aria-label="Folder name"
             value={newFolderName}
             maxLength={100}
             onChange={(event) => setNewFolderName(event.target.value)}
@@ -280,7 +406,7 @@ export default function Vault() {
         <>
           {data.folders.length > 0 && (
             <>
-              <h3>Folders 📁</h3>
+              <h3 className="section-label">Folders · {data.folders.length}</h3>
               <div className="grid">
                 {data.folders.map((folder) => (
                   <div className="card folder" key={folder.id}>
@@ -288,9 +414,13 @@ export default function Vault() {
                       className="card-main"
                       onClick={() => openFolder(folder)}
                       disabled={folder.unreadable}
+                      title={folder.name}
                     >
+                      <span className="type-badge type-folder">Folder</span>
                       <p className="card-title">{folder.name}</p>
-                      <p className="card-meta">Created {formatDate(folder.createdAt)}</p>
+                      <p className="card-meta" title={formatFullDate(folder.createdAt)}>
+                        {formatDate(folder.createdAt)}
+                      </p>
                     </button>
                     <ItemMenu label={folder.name} items={folderActions(folder)} />
                   </div>
@@ -301,43 +431,91 @@ export default function Vault() {
 
           {data.files.length > 0 && (
             <>
-              <h3>Files 📄</h3>
-              <div className="grid">
-                {data.files.map((file) => (
-                  <div className="card file" key={file.id}>
-                    <button
-                      className="card-main"
-                      onClick={() => handleOpen(file)}
-                      disabled={file.unreadable || Boolean(status)}
-                      title={
-                        file.unreadable
-                          ? "This file can't be decrypted"
-                          : canPreview(file)
-                            ? "Open in a new tab"
-                            : "Download"
-                      }
-                    >
-                      <p className="card-title">{file.name}</p>
-                      <p className="card-meta">
-                        {formatSize(file.size)} · {formatDate(file.createdAt)}
-                      </p>
-                      {file.tags.map((tag) => (
-                        <span className="tag" key={tag}>
-                          #{tag}
-                        </span>
-                      ))}
-                    </button>
-                    <ItemMenu label={file.name} items={fileActions(file)} />
-                  </div>
-                ))}
-              </div>
+              <h3 className="section-label">Files · {data.files.length}</h3>
+              {view === "grid" ? (
+                <div className="grid">
+                  {data.files.map((file) => (
+                    <div className="card file" key={file.id}>
+                      <button
+                        className="card-main"
+                        onClick={() => handleOpen(file)}
+                        disabled={file.unreadable || Boolean(status)}
+                        title={openTitle(file)}
+                      >
+                        <TypeBadge file={file} />
+                        <p className="card-title">{file.name}</p>
+                        <p className="card-meta" title={formatFullDate(file.createdAt)}>
+                          {formatSize(file.size)} · {formatDate(file.createdAt)}
+                        </p>
+                        <Tags tags={file.tags} />
+                      </button>
+                      <ItemMenu label={file.name} items={fileActions(file)} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <table className="file-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Size</th>
+                      <th>Added</th>
+                      <th>
+                        <span className="visually-hidden">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.files.map((file) => (
+                      <tr key={file.id}>
+                        <td className="name-cell">
+                          <button
+                            className="row-main"
+                            onClick={() => handleOpen(file)}
+                            disabled={file.unreadable || Boolean(status)}
+                            title={openTitle(file)}
+                          >
+                            <TypeBadge file={file} />
+                            <span className="row-name">{file.name}</span>
+                            <Tags tags={file.tags} />
+                          </button>
+                        </td>
+                        <td className="muted">{formatSize(file.size)}</td>
+                        <td className="muted" title={formatFullDate(file.createdAt)}>
+                          {formatDate(file.createdAt)}
+                        </td>
+                        <td className="actions-cell">
+                          <ItemMenu label={file.name} items={fileActions(file)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </>
           )}
 
-          {!data.error && data.folders.length === 0 && data.files.length === 0 && (
-            <p className="empty">This folder is empty.</p>
+          {isEmpty && (
+            <div className="empty-drop">
+              <p className="empty-title">This folder is empty</p>
+              <p>
+                Drop files here, or{" "}
+                <button className="link-inline" onClick={() => fileInput.current.click()}>
+                  choose files
+                </button>{" "}
+                to upload them.
+              </p>
+            </div>
           )}
         </>
+      )}
+
+      {dragging && (
+        <div className="drop-overlay">
+          <p>
+            Drop to encrypt and upload to <strong>{currentName}</strong>
+          </p>
+        </div>
       )}
 
       {dialog?.action === "rename" && (
@@ -382,6 +560,6 @@ export default function Vault() {
           </div>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
