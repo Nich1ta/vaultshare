@@ -27,6 +27,14 @@ function isString(...values) {
   return values.every((v) => typeof v === "string" && v.length > 0);
 }
 
+const MAX_NAME_LENGTH = 100;
+
+function cleanName(name) {
+  if (typeof name !== "string") return null;
+  const trimmed = name.trim();
+  return trimmed.length > 0 && trimmed.length <= MAX_NAME_LENGTH ? trimmed : null;
+}
+
 const DUMMY_HASH =
   crypto.randomBytes(16).toString("hex") +
   ":" +
@@ -76,6 +84,10 @@ router.post("/register", registerLimiter, async (req, res) => {
   ) {
     return res.status(400).json({ error: "Missing or invalid fields" });
   }
+  const cleanedName = cleanName(name);
+  if (!cleanedName) {
+    return res.status(400).json({ error: `The name must be 1 to ${MAX_NAME_LENGTH} characters` });
+  }
   const normalizedEmail = email.trim().toLowerCase();
 
   const id = "u_" + crypto.randomBytes(6).toString("hex");
@@ -90,7 +102,7 @@ router.post("/register", registerLimiter, async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
-        name,
+        cleanedName,
         normalizedEmail,
         loginKeyHash,
         publicKey,
@@ -103,7 +115,7 @@ router.post("/register", registerLimiter, async (req, res) => {
 
     res.status(201).json({
       id,
-      name,
+      name: cleanedName,
       email: normalizedEmail,
       createdAt: new Date().toISOString(),
     });
@@ -314,6 +326,19 @@ router.get("/me", requireAuth, async (req, res) => {
   }
 });
 
+router.patch("/me", requireAuth, async (req, res) => {
+  const name = cleanName(req.body?.name);
+  if (!name) {
+    return res.status(400).json({ error: `The name must be 1 to ${MAX_NAME_LENGTH} characters` });
+  }
+  try {
+    await pool.query("UPDATE users SET name = ? WHERE id = ?", [name, req.userId]);
+    res.json({ name });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 
 router.delete("/me", requireAuth, loginLimiter, async (req, res) => {
   const { loginKey } = req.body || {};

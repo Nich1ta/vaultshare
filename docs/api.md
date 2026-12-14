@@ -48,6 +48,7 @@ All errors have the form `{ "error": "message" }`.
 | POST   | `/auth/register`       | Create an account (with a recovery key)             | FR1, FR3 |
 | POST   | `/auth/login`          | Log in, returns a token                             | FR2      |
 | GET    | `/auth/me`             | Current user's profile and storage usage            | FR10     |
+| PATCH  | `/auth/me`             | Change the display name `{ name }`                  | FR1      |
 | POST   | `/auth/recover/start`  | Prove you have the recovery key, get the key backup | FR3      |
 | POST   | `/auth/recover/finish` | Set a new password and a new recovery key           | FR3      |
 | POST   | `/auth/password`       | Change the password (logged in)                     | FR2      |
@@ -222,6 +223,18 @@ Response `200 OK`:
   "createdAt": "2026-11-26T13:15:00Z"
 }
 ```
+
+### PATCH /auth/me
+
+Request: `{ "name": "Nichita Chipercean" }`
+
+Response `200 OK`: `{ "name": "Nichita Chipercean" }`
+
+Errors: `400` the name is missing, blank or longer than 100 characters (spaces around it
+are removed first; registration applies the same rule), `401`.
+
+The display name is the only profile field stored in plain text, because group members
+need to see who is in the group.
 
 ### POST /auth/password
 

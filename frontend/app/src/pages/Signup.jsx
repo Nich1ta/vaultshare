@@ -57,7 +57,7 @@ export default function Signup() {
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="name">Name</label>
-          <input id="name" required autoComplete="name" value={form.name} onChange={update("name")} />
+          <input id="name" required autoComplete="name" maxLength={100} value={form.name} onChange={update("name")} />
 
           <label htmlFor="email">Email</label>
           <input

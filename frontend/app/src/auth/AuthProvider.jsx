@@ -22,6 +22,11 @@ export function AuthProvider({ children }) {
     setProfile(null);
   }, []);
 
+  const updateUser = useCallback((changes) => {
+    setSession((current) => current && { ...current, user: { ...current.user, ...changes } });
+    setProfile((current) => current && { ...current, ...changes });
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     setProfile(await api("/auth/me"));
   }, []);
@@ -31,8 +36,8 @@ export function AuthProvider({ children }) {
   }, [signOut]);
 
   const value = useMemo(
-    () => ({ session, profile, signIn, signOut, refreshProfile }),
-    [session, profile, signIn, signOut, refreshProfile],
+    () => ({ session, profile, signIn, signOut, refreshProfile, updateUser }),
+    [session, profile, signIn, signOut, refreshProfile, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

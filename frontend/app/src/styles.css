@@ -1144,3 +1144,22 @@ button.with-icon {
   font-weight: 600;
   color: #333;
 }
+
+.details dt {
+  padding-top: 2px;
+}
+
+.details .inline-form {
+  margin: 0;
+}
+
+.editable {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.saved {
+  font-size: 0.8rem;
+  color: #15803d;
+}

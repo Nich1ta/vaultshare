@@ -80,6 +80,11 @@ export async function recoverAccount({ email, recoveryKey, newPassword }) {
   return newRecoveryKey;
 }
 
+export async function changeName(name) {
+  const result = await api("/auth/me", { method: "PATCH", json: { name } });
+  return result.name;
+}
+
 export function loginErrorMessage(err, wrongCredentials = "Wrong email or password.") {
   if (err.status === 401) return wrongCredentials;
   if (err.status === 409) return "An account with this email already exists.";
