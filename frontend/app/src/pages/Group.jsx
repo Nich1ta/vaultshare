@@ -6,6 +6,7 @@ import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialo
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import { LockIcon, UploadIcon } from "../components/Icons.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
+import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
 import { copyToGroup, deleteGroup, listGroupFiles, loadGroup, renameGroup, ROLE_LABELS, uploadGroupFile } from "../groups.js";
@@ -40,6 +41,7 @@ export default function Group() {
   const [dialog, setDialog] = useState(null);
   const [activeTag, setActiveTag] = useState(null);
   const fileInput = useRef(null);
+  useLeaveWarning(Boolean(status));
 
   const loading = state.key !== groupId;
   const { group, files } = state;

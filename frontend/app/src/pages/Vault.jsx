@@ -5,6 +5,7 @@ import ClippedText from "../components/ClippedText.jsx";
 import Dialog from "../components/Dialog.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
+import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import { ChevronIcon, FilesIcon as FolderIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import {
@@ -143,6 +144,7 @@ export default function Vault() {
   const [view, changeView] = useViewPreference();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
+  useLeaveWarning(Boolean(status));
   const dragDepth = useRef(0);
   const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();

@@ -5,6 +5,9 @@ export default function RequireAuth() {
   const { session } = useAuth();
   const location = useLocation();
 
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!session) {
+    const from = { pathname: location.pathname, search: location.search, state: location.state };
+    return <Navigate to="/login" replace state={{ from }} />;
+  }
   return <Outlet />;
 }
