@@ -251,6 +251,12 @@ router.post("/:id/invites", async (req, res) => {
         .status(403)
         .json({ error: "Only owners and admins can invite" });
     }
+    if (me.status !== "active") {
+      return res.status(403).json({ error: "You need the group key before inviting others" });
+    }
+    if (role === "admin" && me.role !== "owner") {
+      return res.status(403).json({ error: "Only the owner can invite admins" });
+    }
 
     const id = "inv_" + crypto.randomBytes(8).toString("hex");
     const normalizedEmail = email.trim().toLowerCase();

@@ -1,8 +1,8 @@
 # VaultShare API test results
 
-Run on 2026-12-14 18:35 UTC with Node.js v26.12.0, in 8.6 s.
+Run on 2026-12-19 18:38 UTC with Node.js v26.12.0, in 9.3 s.
 
-**All 143 tests passed.** ✅
+**All 154 tests passed.** ✅
 
 ## Summary
 
@@ -18,35 +18,37 @@ Run on 2026-12-14 18:35 UTC with Node.js v26.12.0, in 8.6 s.
 | Profile | 8 | 0 | 0 |
 | Folder moves | 8 | 0 | 0 |
 | Group rename | 7 | 0 | 0 |
-| **Total** | **143** | **0** | **0** |
+| Invite roles | 4 | 0 | 0 |
+| My invitations | 7 | 0 | 0 |
+| **Total** | **154** | **0** | **0** |
 
 ## All tests
 
 ### Auth
 
-- ✅ Registration and login › registers an account and stores the email in lowercase _(119 ms)_
-- ✅ Registration and login › refuses a second account with the same email, even with different capitals (409) _(51 ms)_
+- ✅ Registration and login › registers an account and stores the email in lowercase _(90 ms)_
+- ✅ Registration and login › refuses a second account with the same email, even with different capitals (409) _(52 ms)_
 - ✅ Registration and login › refuses a registration with a missing field (400) _(2 ms)_
 - ✅ Registration and login › refuses fields that are not text (400) _(1 ms)_
 - ✅ Registration and login › refuses a body that is not valid JSON (400) _(2 ms)_
-- ✅ Registration and login › logs in with the right key and returns a token, the user and their encrypted keys _(33 ms)_
+- ✅ Registration and login › logs in with the right key and returns a token, the user and their encrypted keys _(29 ms)_
 - ✅ Registration and login › accepts the email with different capitals at login _(26 ms)_
-- ✅ Registration and login › refuses a wrong key (401) _(26 ms)_
-- ✅ Registration and login › answers an unknown email exactly like a wrong key, so emails can't be discovered _(51 ms)_
+- ✅ Registration and login › refuses a wrong key (401) _(27 ms)_
+- ✅ Registration and login › answers an unknown email exactly like a wrong key, so emails can't be discovered _(52 ms)_
 - ✅ Tokens › blocks protected routes without a token (401) _(1 ms)_
 - ✅ Tokens › refuses a token whose content was changed to another user (401) _(1 ms)_
 - ✅ Tokens › refuses an unsigned token (alg: none) (401) _(1 ms)_
-- ✅ Tokens › returns the profile with the storage usage, and no secrets _(6 ms)_
+- ✅ Tokens › returns the profile with the storage usage, and no secrets _(3 ms)_
 - ✅ Password change › refuses the change if the current password is wrong (401) _(25 ms)_
 - ✅ Password change › changes the password and returns a new token _(54 ms)_
 - ✅ Password change › logs out every other session, but the new token works _(3 ms)_
-- ✅ Password change › the old password stops working and the new one works _(48 ms)_
-- ✅ Log out everywhere › invalidates every token of the user _(100 ms)_
-- ✅ Account recovery › refuses a wrong recovery key (401) _(24 ms)_
+- ✅ Password change › the old password stops working and the new one works _(49 ms)_
+- ✅ Log out everywhere › invalidates every token of the user _(99 ms)_
+- ✅ Account recovery › refuses a wrong recovery key (401) _(25 ms)_
 - ✅ Account recovery › answers an unknown email exactly like a wrong recovery key _(49 ms)_
 - ✅ Account recovery › returns the backup copy of the private key for the right recovery key _(25 ms)_
-- ✅ Account recovery › refuses to finish with a wrong recovery key (401) _(26 ms)_
-- ✅ Account recovery › sets a new password and a new recovery key, and logs out old sessions _(75 ms)_
+- ✅ Account recovery › refuses to finish with a wrong recovery key (401) _(25 ms)_
+- ✅ Account recovery › sets a new password and a new recovery key, and logs out old sessions _(73 ms)_
 - ✅ Account recovery › the old password stops working, the new one works with the new keys _(49 ms)_
 - ✅ Account recovery › the old recovery key can't be used again, the new one works _(49 ms)_
 - ✅ Server › reports that the database is connected _(1 ms)_
@@ -56,15 +58,15 @@ Run on 2026-12-14 18:35 UTC with Node.js v26.12.0, in 8.6 s.
 
 ### Folders
 
-- ✅ creates a folder with an encrypted name _(5 ms)_
+- ✅ creates a folder with an encrypted name _(6 ms)_
 - ✅ refuses a plain-text name (400) _(1 ms)_
-- ✅ creates a subfolder inside a folder _(2 ms)_
+- ✅ creates a subfolder inside a folder _(3 ms)_
 - ✅ lists only the top-level folders when no parent is given _(2 ms)_
-- ✅ lists the subfolders of a folder _(2 ms)_
+- ✅ lists the subfolders of a folder _(1 ms)_
 - ✅ refuses a parentId that is not a single value (400) _(1 ms)_
-- ✅ renames a folder _(4 ms)_
-- ✅ hides the folders from other users _(1 ms)_
-- ✅ doesn't let other users rename, delete or add subfolders to them (404) _(8 ms)_
+- ✅ renames a folder _(5 ms)_
+- ✅ hides the folders from other users _(2 ms)_
+- ✅ doesn't let other users rename, delete or add subfolders to them (404) _(5 ms)_
 - ✅ deleting a folder also deletes its subfolders and their files, and frees the space _(20 ms)_
 
 ### Files
@@ -72,42 +74,42 @@ Run on 2026-12-14 18:35 UTC with Node.js v26.12.0, in 8.6 s.
 - ✅ Upload › uploads an encrypted file and stores it on disk under its id _(14 ms)_
 - ✅ Upload › charges the file's size to the uploader's quota _(2 ms)_
 - ✅ Upload › refuses a file whose SHA-256 doesn't match, and keeps nothing of it (400) _(2 ms)_
-- ✅ Upload › refuses an upload without the file (400) _(1 ms)_
-- ✅ Upload › refuses metadata that is not valid JSON (400) _(3 ms)_
+- ✅ Upload › refuses an upload without the file (400) _(2 ms)_
+- ✅ Upload › refuses metadata that is not valid JSON (400) _(4 ms)_
 - ✅ Upload › refuses a file in a folder and in a group at the same time (400) _(2 ms)_
 - ✅ Upload › refuses an upload into another user's folder (404) _(4 ms)_
-- ✅ Upload › refuses files larger than 100 MB, and keeps nothing of them (413) _(214 ms)_
+- ✅ Upload › refuses files larger than 100 MB, and keeps nothing of them (413) _(249 ms)_
 - ✅ Reading › lists the user's files _(3 ms)_
 - ✅ Reading › downloads exactly the bytes that were uploaded, as raw data _(3 ms)_
 - ✅ Reading › doesn't let another user read, download, change or delete the file (404) _(5 ms)_
-- ✅ Changes › moves a file into a folder _(7 ms)_
+- ✅ Changes › moves a file into a folder _(8 ms)_
 - ✅ Changes › renames a file and changes its tags in one request _(2 ms)_
 - ✅ Changes › moves the file back to the top level and removes its tags _(2 ms)_
 - ✅ Changes › refuses an empty change (400) _(1 ms)_
-- ✅ Changes › refuses to move a file into another user's folder (404) _(3 ms)_
-- ✅ Delete › deletes a file, removes it from disk and frees the space _(5 ms)_
+- ✅ Changes › refuses to move a file into another user's folder (404) _(2 ms)_
+- ✅ Delete › deletes a file, removes it from disk and frees the space _(4 ms)_
 
 ### Groups
 
-- ✅ Creating groups › creates a group with the creator as its active owner _(8 ms)_
-- ✅ Creating groups › lists the group with the user's role and own copy of the key _(3 ms)_
+- ✅ Creating groups › creates a group with the creator as its active owner _(7 ms)_
+- ✅ Creating groups › lists the group with the user's role and own copy of the key _(2 ms)_
 - ✅ Creating groups › shows the group only to its members (404 for anyone else) _(3 ms)_
 - ✅ Invites › refuses to invite someone as owner (400) _(1 ms)_
 - ✅ Invites › creates an invite link that contains the server's signature _(4 ms)_
-- ✅ Invites › lists pending invites, with a link identical to the original _(2 ms)_
+- ✅ Invites › lists pending invites, with a link identical to the original _(1 ms)_
 - ✅ Invites › hides the pending invites from outsiders (404) _(1 ms)_
 - ✅ Invites › refuses a forged signature (400) _(2 ms)_
 - ✅ Invites › refuses an invite used by a different account (403) _(2 ms)_
-- ✅ Invites › lets the invited person join, without the group key yet (pending_key) _(4 ms)_
-- ✅ Invites › refuses to use the same invite twice (410) _(2 ms)_
+- ✅ Invites › lets the invited person join, without the group key yet (pending_key) _(3 ms)_
+- ✅ Invites › refuses to use the same invite twice (410) _(1 ms)_
 - ✅ Invites › refuses an expired invite (410) _(6 ms)_
-- ✅ Invites › cancels a pending invite, which then stops working _(6 ms)_
+- ✅ Invites › cancels a pending invite, which then stops working _(5 ms)_
 - ✅ Members and keys › a member still waiting for the key can't see the group's files (403) _(1 ms)_
 - ✅ Members and keys › a member without the key can't send keys or invite people (403) _(2 ms)_
-- ✅ Members and keys › the owner sends the group key and the member becomes active _(2 ms)_
+- ✅ Members and keys › the owner sends the group key and the member becomes active _(3 ms)_
 - ✅ Members and keys › the key can't be sent twice (409) _(1 ms)_
 - ✅ Members and keys › members see each other's public keys, but only their own copy of the group key _(2 ms)_
-- ✅ Group files › a read-only member can't upload (403) _(8 ms)_
+- ✅ Group files › a read-only member can't upload (403) _(9 ms)_
 - ✅ Group files › a member can upload with the current key version _(8 ms)_
 - ✅ Group files › refuses a group upload without the key version (400) _(2 ms)_
 - ✅ Group files › refuses a group upload with an outdated key version (409) _(2 ms)_
@@ -115,82 +117,99 @@ Run on 2026-12-14 18:35 UTC with Node.js v26.12.0, in 8.6 s.
 - ✅ Group files › every active member can list and download the group's files _(10 ms)_
 - ✅ Group files › a member can't delete someone else's file (403) _(1 ms)_
 - ✅ Group files › the owner can delete any group file, and the space goes back to the uploader _(4 ms)_
-- ✅ Admins › only the owner can make admins _(5 ms)_
-- ✅ Admins › an admin can change members' roles, but can't touch the owner _(5 ms)_
+- ✅ Admins › only the owner can make admins _(3 ms)_
+- ✅ Admins › an admin can change members' roles, but can't touch the owner _(4 ms)_
 - ✅ Admins › the owner can't leave the group (403) _(1 ms)_
-- ✅ Activity log › records every kind of action, newest first _(4 ms)_
+- ✅ Activity log › records every kind of action, newest first _(3 ms)_
 - ✅ Activity log › shows who was involved, using ids and names but never file names _(2 ms)_
 - ✅ Activity log › hides the activity log from outsiders (404) _(1 ms)_
 - ✅ Leaving and transferring ownership › a member who leaves loses access to the group and its files _(8 ms)_
-- ✅ Leaving and transferring ownership › after a member with the key leaves, the group needs a new key _(1 ms)_
+- ✅ Leaving and transferring ownership › after a member with the key leaves, the group needs a new key _(2 ms)_
 - ✅ Leaving and transferring ownership › can't transfer the group to yourself (400) _(1 ms)_
-- ✅ Leaving and transferring ownership › can't transfer the group to a member who doesn't have the key yet (409) _(7 ms)_
-- ✅ Leaving and transferring ownership › only the owner can transfer the group (403) _(2 ms)_
-- ✅ Leaving and transferring ownership › transfers the group: the new owner becomes owner and the old one admin _(5 ms)_
-- ✅ Leaving and transferring ownership › the old owner can leave after the transfer _(3 ms)_
+- ✅ Leaving and transferring ownership › can't transfer the group to a member who doesn't have the key yet (409) _(6 ms)_
+- ✅ Leaving and transferring ownership › only the owner can transfer the group (403) _(1 ms)_
+- ✅ Leaving and transferring ownership › transfers the group: the new owner becomes owner and the old one admin _(4 ms)_
+- ✅ Leaving and transferring ownership › the old owner can leave after the transfer _(2 ms)_
 - ✅ Deleting groups › only the owner can delete the group (403) _(1 ms)_
-- ✅ Deleting groups › deleting a group removes its files from disk and frees each uploader's space _(7 ms)_
+- ✅ Deleting groups › deleting a group removes its files from disk and frees each uploader's space _(6 ms)_
 
 ### Key rotation
 
-- ✅ removing a member who never had the key doesn't require a rotation _(11 ms)_
-- ✅ removing a member who had the key marks the group for rotation _(5 ms)_
-- ✅ blocks new uploads until the key is rotated (409) _(3 ms)_
-- ✅ the removed member can't rotate the key (404) _(2 ms)_
+- ✅ removing a member who never had the key doesn't require a rotation _(10 ms)_
+- ✅ removing a member who had the key marks the group for rotation _(4 ms)_
+- ✅ blocks new uploads until the key is rotated (409) _(2 ms)_
+- ✅ the removed member can't rotate the key (404) _(1 ms)_
 - ✅ a simple member can't rotate the key (403) _(1 ms)_
 - ✅ refuses a rotation without the group name re-encrypted with the new key (400) _(1 ms)_
-- ✅ refuses a rotation that skips a version (409) _(13 ms)_
+- ✅ refuses a rotation that skips a version (409) _(1 ms)_
 - ✅ refuses a rotation that forgets a file (400) _(2 ms)_
 - ✅ refuses a rotation that forgets a member (400) _(2 ms)_
 - ✅ refuses a rotation that gives the new key to the removed member (400) _(2 ms)_
-- ✅ rotates everything in one step: new version, new member keys and re-wrapped file keys _(9 ms)_
+- ✅ rotates everything in one step: new version, new member keys and re-wrapped file keys _(7 ms)_
 - ✅ refuses uploads with the old key version and accepts the new one _(5 ms)_
-- ✅ records the rotation in the activity log _(2 ms)_
+- ✅ records the rotation in the activity log _(3 ms)_
 
 ### Account deletion
 
-- ✅ refuses a wrong password (401) _(32 ms)_
-- ✅ refuses while the user still owns a group, and says which ones (409) _(48 ms)_
-- ✅ deletes the account and every file the user uploaded, personal or shared _(70 ms)_
-- ✅ the old token stops working and the account can't log in anymore (401) _(30 ms)_
-- ✅ the groups the user was in need a new key, and the user's files are gone from them _(8 ms)_
-- ✅ past actions stay in the group's log, without a name _(3 ms)_
+- ✅ refuses a wrong password (401) _(28 ms)_
+- ✅ refuses while the user still owns a group, and says which ones (409) _(39 ms)_
+- ✅ deletes the account and every file the user uploaded, personal or shared _(59 ms)_
+- ✅ the old token stops working and the account can't log in anymore (401) _(31 ms)_
+- ✅ the groups the user was in need a new key, and the user's files are gone from them _(4 ms)_
+- ✅ past actions stay in the group's log, without a name _(2 ms)_
 
 ### Rate limiting
 
-- ✅ successful logins don't count towards the limit _(156 ms)_
-- ✅ after 3 failed logins, the next attempt is blocked (429) _(91 ms)_
+- ✅ successful logins don't count towards the limit _(123 ms)_
+- ✅ after 3 failed logins, the next attempt is blocked (429) _(75 ms)_
 - ✅ once blocked, even the right password is refused (429) _(1 ms)_
-- ✅ limits how many accounts can be created from the same address (429) _(117 ms)_
+- ✅ limits how many accounts can be created from the same address (429) _(97 ms)_
 
 ### Profile
 
-- ✅ changes the name, trimming the spaces around it _(8 ms)_
-- ✅ the next login returns the new name _(29 ms)_
-- ✅ group members see the new name _(17 ms)_
-- ✅ refuses empty, blank, too long or non-text names (400) _(8 ms)_
-- ✅ accepts a name of exactly 100 characters _(2 ms)_
+- ✅ changes the name, trimming the spaces around it _(11 ms)_
+- ✅ the next login returns the new name _(25 ms)_
+- ✅ group members see the new name _(15 ms)_
+- ✅ refuses empty, blank, too long or non-text names (400) _(6 ms)_
+- ✅ accepts a name of exactly 100 characters _(3 ms)_
 - ✅ needs a valid token (401) _(1 ms)_
-- ✅ shows how much of the storage is used by files uploaded to groups _(22 ms)_
-- ✅ registration applies the same rules to the name (400) _(2 ms)_
+- ✅ shows how much of the storage is used by files uploaded to groups _(16 ms)_
+- ✅ registration applies the same rules to the name (400) _(1 ms)_
 
 ### Folder moves
 
-- ✅ moves a folder together with its subfolders and files _(11 ms)_
-- ✅ moves a folder back to the top level (parentId null) _(4 ms)_
+- ✅ moves a folder together with its subfolders and files _(10 ms)_
+- ✅ moves a folder back to the top level (parentId null) _(3 ms)_
 - ✅ refuses to move a folder into itself (400) _(2 ms)_
-- ✅ refuses to move a folder into its own subfolder, at any depth (400) _(6 ms)_
+- ✅ refuses to move a folder into its own subfolder, at any depth (400) _(8 ms)_
 - ✅ refuses a destination that belongs to someone else or doesn't exist (404) _(3 ms)_
 - ✅ doesn't let other users move the folder (404) _(3 ms)_
 - ✅ renames and moves in the same request _(3 ms)_
-- ✅ refuses an invalid parentId or a request with nothing to change (400) _(1 ms)_
+- ✅ refuses an invalid parentId or a request with nothing to change (400) _(2 ms)_
 
 ### Group rename
 
-- ✅ the owner renames the group, and every member sees the new encrypted name _(6 ms)_
+- ✅ the owner renames the group, and every member sees the new encrypted name _(8 ms)_
 - ✅ an admin can rename the group too _(2 ms)_
-- ✅ members, read-only members and members still waiting for the key can't (403) _(3 ms)_
+- ✅ members, read-only members and members still waiting for the key can't (403) _(4 ms)_
 - ✅ someone outside the group gets 404 _(1 ms)_
 - ✅ refuses a missing name or key version (400) _(1 ms)_
 - ✅ refuses a name encrypted with an outdated key version (409) _(1 ms)_
 - ✅ refuses a rename while the key must be rotated (409) _(6 ms)_
+
+### Invite roles
+
+- ✅ the owner can invite admins _(2 ms)_
+- ✅ an admin can invite members and read-only members _(4 ms)_
+- ✅ an admin can't invite another admin (403) _(1 ms)_
+- ✅ an admin still waiting for the group key can't invite anyone (403) _(1 ms)_
+
+### My invitations
+
+- ✅ shows the invites sent to my email, with who sent them and the role _(6 ms)_
+- ✅ shows a group only once, even when it was invited twice _(4 ms)_
+- ✅ never shows invites meant for someone else _(1 ms)_
+- ✅ someone else can't decline my invite (404) _(3 ms)_
+- ✅ accepting from the list works without the link, and the invitation disappears _(5 ms)_
+- ✅ declining removes the invite, and its link stops working _(5 ms)_
+- ✅ needs a valid token (401) _(1 ms)_

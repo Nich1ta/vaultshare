@@ -4,12 +4,13 @@ import { useAuth } from "../auth/AuthContext.js";
 import ClippedText from "../components/ClippedText.jsx";
 import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
-import { LockIcon, UploadIcon } from "../components/Icons.jsx";
+import { LockIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import InviteDialog from "../components/InviteDialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
-import { copyToGroup, deleteGroup, listGroupFiles, loadGroup, renameGroup, ROLE_LABELS, uploadGroupFile } from "../groups.js";
+import { cancelInvite, copyToGroup, deleteGroup, listGroupFiles, listInvites, sendKeyToMember, loadGroup, renameGroup, ROLE_LABELS, uploadGroupFile } from "../groups.js";
 import {
   canPreview,
   deleteFile,
@@ -35,7 +36,9 @@ export default function Group() {
   const { setGroups } = useOutletContext();
   const navigate = useNavigate();
   const [view, changeView] = useViewPreference();
-  const [state, setState] = useState({ key: null, group: null, files: [], error: "" });
+  const [state, setState] = useState({ key: null, group: null, files: [], invites: [], error: "" });
+  const [handedOver, setHandedOver] = useState([]);
+  const [info, setInfo] = useState("");
   const [status, setStatus] = useState("");
   const [actionError, setActionError] = useState("");
   const [dialog, setDialog] = useState(null);
@@ -44,23 +47,51 @@ export default function Group() {
   useLeaveWarning(Boolean(status));
 
   const loading = state.key !== groupId;
-  const { group, files } = state;
+  const { group, files, invites } = state;
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       const loaded = await loadGroup(session, groupId);
       const active = loaded.myStatus === "active" && !loaded.locked;
-      return { group: loaded, files: active ? await listGroupFiles(loaded) : [] };
+      const manages = active && (loaded.myRole === "owner" || loaded.myRole === "admin");
+      const sentTo = [];
+      const failed = [];
+      if (manages) {
+        for (const member of loaded.members.filter((m) => m.status !== "active")) {
+          try {
+            await sendKeyToMember(loaded, member);
+            sentTo.push(member.name);
+            member.status = "active";
+          } catch (err) {
+            if (err.status === 409) member.status = "active";
+            else failed.push(member.name);
+          }
+        }
+      }
+      return {
+        group: loaded,
+        files: active ? await listGroupFiles(loaded) : [],
+        invites: manages ? await listInvites(loaded) : [],
+        sentTo,
+        failed,
+      };
     }
     load()
-      .then(({ group: loaded, files: loadedFiles }) => {
-        if (!cancelled) setState({ key: groupId, group: loaded, files: loadedFiles, error: "" });
+      .then(({ group: loaded, files: loadedFiles, invites, sentTo, failed }) => {
+        if (cancelled) return;
+        setState({ key: groupId, group: loaded, files: loadedFiles, invites, error: "" });
+        setHandedOver(sentTo);
+        setActionError(
+          failed.length > 0
+            ? `Couldn't send the group key to ${failed.join(", ")}. Reload the group to try again.`
+            : "",
+        );
       })
       .catch((err) => {
         if (cancelled) return;
         const error = err.status === 404 ? "This group doesn't exist, or you're not a member of it." : err.message;
-        setState({ key: groupId, group: null, files: [], error });
+        setState({ key: groupId, group: null, files: [], invites: [], error });
       });
     return () => {
       cancelled = true;
@@ -80,6 +111,23 @@ export default function Group() {
   for (const file of files) for (const tag of file.tags) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
   const shownTag = tagCounts.has(activeTag) ? activeTag : null;
   const shownFiles = shownTag ? files.filter((file) => file.tags.includes(shownTag)) : files;
+
+  function reloadInvites() {
+    listInvites(group)
+      .then((list) => setState((current) => ({ ...current, invites: list })))
+      .catch(() => {});
+  }
+
+  async function copyInviteLink(invite) {
+    try {
+      await navigator.clipboard.writeText(invite.link);
+      setActionError("");
+      setInfo(`Invite link for ${invite.email} copied.`);
+      setTimeout(() => setInfo(""), 2500);
+    } catch {
+      setActionError("Couldn't copy the link automatically.");
+    }
+  }
 
   function updateFiles(change) {
     setState((current) => ({ ...current, files: change(current.files) }));
@@ -201,6 +249,12 @@ export default function Group() {
         </div>
         <div className="toolbar-actions">
           {active && <ViewToggle view={view} onChange={changeView} />}
+          {manager && (
+            <button className="secondary with-icon" onClick={() => setDialog({ action: "invite" })}>
+              <PlusIcon />
+              Invite
+            </button>
+          )}
           {canUpload && (
             <ItemMenu
               label="upload"
@@ -234,6 +288,15 @@ export default function Group() {
         </div>
       </div>
 
+      {handedOver.length > 0 && (
+        <div className="notice success">
+          <LockIcon />
+          <p>
+            <strong>Group key sent to {handedOver.join(", ")}.</strong> Your browser encrypted it with their public
+            key, so they can now read the group. The server never saw it.
+          </p>
+        </div>
+      )}
       {!active && (
         <div className="notice">
           <LockIcon />
@@ -257,6 +320,7 @@ export default function Group() {
       )}
 
       {status && <p className="status">{status}</p>}
+      {info && <p className="status">{info}</p>}
       {actionError && <p className="error">{actionError}</p>}
 
       <div className="group-layout">
@@ -323,8 +387,61 @@ export default function Group() {
               </li>
             ))}
           </ul>
+
+          {manager && invites.length > 0 && (
+            <>
+              <h3 className="section-label">Pending invites · {invites.length}</h3>
+              <ul className="member-list invite-list">
+                {invites.map((invite) => (
+                  <li key={invite.id}>
+                    <span className="member-name">
+                      <ClippedText className="nav-label">{invite.email}</ClippedText>
+                      <span className="member-status muted">
+                        {ROLE_LABELS[invite.role]} · expires {formatFullDate(invite.expiresAt).split(" at")[0]}
+                      </span>
+                    </span>
+                    <ItemMenu
+                      label={`invite for ${invite.email}`}
+                      items={[
+                        { label: "Copy link", onClick: () => copyInviteLink(invite) },
+                        {
+                          label: "Cancel invite",
+                          danger: true,
+                          onClick: () => setDialog({ action: "cancel-invite", invite }),
+                        },
+                      ]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </aside>
       </div>
+
+      {dialog?.action === "invite" && (
+        <InviteDialog group={group} onCreated={reloadInvites} onClose={() => setDialog(null)} />
+      )}
+
+      {dialog?.action === "cancel-invite" && (
+        <ConfirmDialog
+          title="Cancel invite"
+          confirmLabel="Cancel invite"
+          busyLabel="Cancelling..."
+          onConfirm={async () => {
+            await cancelInvite(group, dialog.invite.id);
+            setState((current) => ({
+              ...current,
+              invites: current.invites.filter((invite) => invite.id !== dialog.invite.id),
+            }));
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Cancel the invite for <strong>{dialog.invite.email}</strong>? The link stops working immediately.
+          </p>
+        </ConfirmDialog>
+      )}
 
       {dialog?.action === "from-vault" && (
         <VaultPicker

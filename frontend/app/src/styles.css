@@ -1568,3 +1568,125 @@ button.with-icon {
 .dialog:has(.vault-picker) {
   width: min(560px, calc(100% - 32px));
 }
+
+.invite-card {
+  max-width: 560px;
+  padding: 8px 24px 20px;
+}
+
+.invite-card h2 {
+  margin-top: 16px;
+}
+
+a.button-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+a.button-link.secondary {
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+a.button-link.secondary:hover {
+  background: var(--primary-light);
+}
+
+.notice.success {
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.member-status.muted {
+  color: var(--text-muted);
+}
+
+.invite-list li {
+  padding-right: 8px;
+}
+
+input.invite-link {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.8rem;
+}
+
+select {
+  padding: 8px;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.invitation-list {
+  max-width: 720px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invitation {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: none;
+  padding: 16px 20px;
+}
+
+.invitation > .icon {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.invitation-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.invitation-text p {
+  margin: 0;
+}
+
+.invitation-text .hint {
+  margin-top: 4px;
+}
+
+.invitation-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.invitation-actions button {
+  margin: 0;
+}
+
+.invite-extra {
+  margin-top: 12px;
+}
+
+.invite-extra summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-size: 0.9rem;
+}
+
+.invite-extra input {
+  margin: 8px 0;
+}

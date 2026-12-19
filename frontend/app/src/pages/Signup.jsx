@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createAccount, logIn, loginErrorMessage, MIN_PASSWORD_LENGTH } from "../account.js";
 import { useAuth } from "../auth/AuthContext.js";
+import { returnTarget } from "../auth/redirect.js";
 import RecoveryKeyNotice from "../components/RecoveryKeyNotice.jsx";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { signIn } = useAuth();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [error, setError] = useState("");
@@ -42,7 +44,8 @@ export default function Signup() {
 
   function finish() {
     signIn(created.session);
-    navigate("/vault", { replace: true });
+    const target = returnTarget(location.state?.from);
+    navigate(target.to, { replace: true, state: target.state });
   }
 
   if (created) {
@@ -98,7 +101,9 @@ export default function Signup() {
         </form>
 
         <p>
-          Already have an account? <Link to="/login">Log in</Link>
+          Already have an account? <Link to="/login" state={location.state}>
+            Log in
+          </Link>
         </p>
 
         <div className="note-box">

@@ -61,6 +61,35 @@ export function deleteGroup(group) {
   return api(`/groups/${group.id}`, { method: "DELETE" });
 }
 
+export function createInvite(group, email, role) {
+  return api(`/groups/${group.id}/invites`, { method: "POST", json: { email: email.trim(), role } });
+}
+
+export function listInvites(group) {
+  return api(`/groups/${group.id}/invites`);
+}
+
+export function cancelInvite(group, inviteId) {
+  return api(`/groups/${group.id}/invites/${inviteId}`, { method: "DELETE" });
+}
+
+export function listMyInvitations() {
+  return api("/invites");
+}
+
+export function declineInvitation(inviteId) {
+  return api(`/invites/${encodeURIComponent(inviteId)}`, { method: "DELETE" });
+}
+
+export function acceptInvite(inviteId, signature) {
+  return api(`/invites/${encodeURIComponent(inviteId)}/accept`, { method: "POST", json: { signature } });
+}
+
+export async function sendKeyToMember(group, member) {
+  const encryptedGroupKey = await c.wrapGroupKeyForMember(group.groupKey, member.publicKey);
+  return api(`/groups/${group.id}/members/${member.userId}`, { method: "PATCH", json: { encryptedGroupKey } });
+}
+
 export const ROLE_LABELS = {
   owner: "Owner",
   admin: "Admin",

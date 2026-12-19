@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { logIn, loginErrorMessage } from "../account.js";
 import { useAuth } from "../auth/AuthContext.js";
+import { returnTarget } from "../auth/redirect.js";
 import ServerStatus from "../components/ServerStatus.jsx";
 
 const EMAIL_KEY = "vaultshare.email";
@@ -39,10 +40,8 @@ export default function Login() {
     try {
       signIn(await logIn({ email, password }));
       rememberEmail(email);
-      const from = location.state?.from;
-      const internal = typeof from?.pathname === "string" && from.pathname.startsWith("/") && !from.pathname.startsWith("//");
-      if (internal) navigate(`${from.pathname}${from.search || ""}`, { replace: true, state: from.state });
-      else navigate("/vault", { replace: true });
+      const target = returnTarget(location.state?.from);
+      navigate(target.to, { replace: true, state: target.state });
     } catch (err) {
       setError(loginErrorMessage(err));
       setBusy(false);
@@ -86,10 +85,14 @@ export default function Login() {
         </form>
 
         <p>
-          <Link to="/recover">Forgot your password?</Link>
+          <Link to="/recover" state={location.state}>
+            Forgot your password?
+          </Link>
         </p>
         <p>
-          Don&apos;t have an account? <Link to="/signup">Create one</Link>
+          Don&apos;t have an account? <Link to="/signup" state={location.state}>
+            Create one
+          </Link>
         </p>
 
         <div className="note-box">

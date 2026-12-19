@@ -91,7 +91,9 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | POST   | `/groups/:id/invites`         | Create a signed invite `{ email, role }`                | FR12       |
 | GET    | `/groups/:id/invites`         | Pending invites, with their links (owner/admin)         | FR12       |
 | DELETE | `/groups/:id/invites/:inviteId` | Cancel a pending invite (owner/admin)                 | FR12       |
+| GET    | `/invites`                    | Invitations sent to my email (in-app, no link needed)   | FR12       |
 | POST   | `/invites/:id/accept`         | Accept an invite `{ signature }`                        | FR12       |
+| DELETE | `/invites/:id`                | Decline an invitation sent to me                        | FR12       |
 | PATCH  | `/groups/:id/members/:userId` | Send the group key and/or change role                   | FR12, FR13 |
 | DELETE | `/groups/:id/members/:userId` | Remove a member, or leave the group (your own id)       | FR13       |
 | PUT    | `/groups/:id/keys`            | Rotate the group key                                    | NFR7       |
@@ -440,8 +442,9 @@ Response `201 Created`:
 }
 ```
 
-Errors: `400` invalid role (nobody can be invited as `"owner"`), `403` not an owner or admin,
-`404` group not found.
+Errors: `400` invalid role (nobody can be invited as `"owner"`), `403` not an active owner or
+admin, or an admin trying to invite another admin (only the owner can create admins, exactly
+like when changing roles), `404` group not found.
 
 The signature is an HMAC-SHA256 of the invite's id, group, email and role, computed with a
 server secret (`INVITE_SECRET`, separate from the JWT secret). It's recomputed when the invite
@@ -464,6 +467,21 @@ The server can't give the new member the group key, because it can't read it.
 The member joins as `pending_key`. The next time an owner or admin opens the group,
 their browser encrypts the group key with the new member's public key and sends it
 with `PATCH /groups/:id/members/:userId`.
+
+### GET /invites
+
+Response `200 OK`: the invitations sent to the logged-in user's email that are still valid,
+newest first, one per group, skipping groups the user is already in. Each has `id`,
+`groupId`, `role`, `invitedByName`, `expiresAt`, `createdAt` and the `signature` to accept it.
+
+Invitations appear inside the app, so the person inviting doesn't have to send the link:
+the email decides who can see and accept the invite. The group's name isn't included,
+because it's encrypted with the group key, which the invitee only receives after joining.
+
+### DELETE /invites/:id
+
+Response `204`: the invitation is declined and deleted, so its link stops working too.
+Errors: `404` not found, already used, or sent to another email.
 
 ### GET /groups/:id/invites
 

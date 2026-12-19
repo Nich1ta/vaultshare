@@ -8,6 +8,8 @@ import Vault from "./pages/Vault.jsx";
 import Group from "./pages/Group.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import Settings from "./pages/Settings.jsx";
+import AcceptInvite from "./pages/AcceptInvite.jsx";
+import Invitations from "./pages/Invitations.jsx";
 
 export default function App() {
   return (
@@ -21,6 +23,8 @@ export default function App() {
           <Route path="/vault" element={<Vault />} />
           <Route path="/groups/:groupId" element={<Group />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/invite/:inviteId" element={<AcceptInvite />} />
+          <Route path="/invitations" element={<Invitations />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

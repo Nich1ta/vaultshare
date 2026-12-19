@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
-import { createGroup, listGroups } from "../groups.js";
+import { createGroup, listGroups, listMyInvitations } from "../groups.js";
 import ClippedText from "./ClippedText.jsx";
 import Dialog from "./Dialog.jsx";
 import ItemMenu from "./ItemMenu.jsx";
@@ -13,6 +13,7 @@ import {
   FilesIcon,
   GroupIcon,
   LockIcon,
+  MailIcon,
   PlusIcon,
   SearchIcon,
   StarIcon,
@@ -35,6 +36,7 @@ export default function AppLayout() {
   const onVault = location.pathname === "/vault";
   const query = onVault ? searchParams.get("q") || "" : "";
   const [groups, setGroups] = useState(null);
+  const [invitations, setInvitations] = useState([]);
   const [newGroup, setNewGroup] = useState(null);
   const [creating, setCreating] = useState(false);
 
@@ -52,6 +54,22 @@ export default function AppLayout() {
       cancelled = true;
     };
   }, [session, refreshProfile]);
+
+  const refreshInvitations = useCallback(() => {
+    listMyInvitations()
+      .then(setInvitations)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshInvitations();
+  }, [location.pathname, refreshInvitations]);
+
+  const refreshGroups = useCallback(() => {
+    listGroups(session)
+      .then(setGroups)
+      .catch(() => {});
+  }, [session]);
 
   function logout() {
     signOut();
@@ -104,6 +122,11 @@ export default function AppLayout() {
           <ComingSoon icon={<StarIcon />}>Favorites</ComingSoon>
           <ComingSoon icon={<ClockIcon />}>Expiring documents</ComingSoon>
           <ComingSoon icon={<ActivityIcon />}>Activity</ComingSoon>
+          <NavLink to="/invitations">
+            <MailIcon />
+            <span className="nav-label">Invitations</span>
+            {invitations.length > 0 && <span className="nav-badge">{invitations.length}</span>}
+          </NavLink>
 
           <div className="nav-heading">
             <h2>Groups</h2>
@@ -194,7 +217,7 @@ export default function AppLayout() {
         </header>
 
         <main>
-          <Outlet context={{ setGroups }} />
+          <Outlet context={{ setGroups, refreshGroups, invitations, refreshInvitations }} />
         </main>
       </div>
 

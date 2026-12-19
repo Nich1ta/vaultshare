@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { logIn, loginErrorMessage, MIN_PASSWORD_LENGTH, recoverAccount } from "../account.js";
 import { useAuth } from "../auth/AuthContext.js";
+import { returnTarget } from "../auth/redirect.js";
 import RecoveryKeyNotice from "../components/RecoveryKeyNotice.jsx";
 
 export default function Recover() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { signIn } = useAuth();
   const [form, setForm] = useState({ email: "", recoveryKey: "", password: "", confirm: "" });
   const [error, setError] = useState("");
@@ -46,7 +48,8 @@ export default function Recover() {
 
   function finish() {
     signIn(recovered.session);
-    navigate("/vault", { replace: true });
+    const target = returnTarget(location.state?.from);
+    navigate(target.to, { replace: true, state: target.state });
   }
 
   if (recovered) {
@@ -118,7 +121,9 @@ export default function Recover() {
         </form>
 
         <p>
-          Remembered it? <Link to="/login">Log in</Link>
+          Remembered it? <Link to="/login" state={location.state}>
+            Log in
+          </Link>
         </p>
 
         <div className="note-box">
