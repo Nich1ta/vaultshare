@@ -90,6 +90,22 @@ export async function sendKeyToMember(group, member) {
   return api(`/groups/${group.id}/members/${member.userId}`, { method: "PATCH", json: { encryptedGroupKey } });
 }
 
+export function changeRole(group, member, role) {
+  return api(`/groups/${group.id}/members/${member.userId}`, { method: "PATCH", json: { role } });
+}
+
+export function removeMember(group, member) {
+  return api(`/groups/${group.id}/members/${member.userId}`, { method: "DELETE" });
+}
+
+export function leaveGroup(session, group) {
+  return api(`/groups/${group.id}/members/${session.user.id}`, { method: "DELETE" });
+}
+
+export function transferOwnership(group, member) {
+  return api(`/groups/${group.id}/transfer`, { method: "POST", json: { userId: member.userId } });
+}
+
 export const ROLE_LABELS = {
   owner: "Owner",
   admin: "Admin",

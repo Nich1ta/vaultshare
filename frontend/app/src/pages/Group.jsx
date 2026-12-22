@@ -10,7 +10,20 @@ import ItemMenu from "../components/ItemMenu.jsx";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
-import { cancelInvite, copyToGroup, deleteGroup, listGroupFiles, listInvites, sendKeyToMember, loadGroup, renameGroup, ROLE_LABELS, uploadGroupFile } from "../groups.js";
+import {
+  cancelInvite,
+  changeRole,
+  copyToGroup,
+  deleteGroup,
+  listGroupFiles,
+  listInvites,
+  loadGroup,
+  removeMember,
+  renameGroup,
+  ROLE_LABELS,
+  sendKeyToMember,
+  uploadGroupFile,
+} from "../groups.js";
 import {
   canPreview,
   deleteFile,
@@ -131,6 +144,45 @@ export default function Group() {
 
   function updateFiles(change) {
     setState((current) => ({ ...current, files: change(current.files) }));
+  }
+
+  function canManageMember(member) {
+    if (!manager || member.userId === me || member.role === "owner") return false;
+    return group.myRole === "owner" || member.role !== "admin";
+  }
+
+  function updateGroup(change) {
+    setState((current) => ({ ...current, group: change(current.group) }));
+  }
+
+  async function handleRoleChange(member, role) {
+    setActionError("");
+    try {
+      await changeRole(group, member, role);
+      updateGroup((current) => ({
+        ...current,
+        members: current.members.map((other) => (other.userId === member.userId ? { ...other, role } : other)),
+      }));
+    } catch (err) {
+      setActionError(`Couldn't change ${member.name}'s role: ${err.message}`);
+    }
+  }
+
+  function memberActions(member) {
+    const roles = group.myRole === "owner" ? ["admin", "member", "read-only"] : ["member", "read-only"];
+    return [
+      ...roles
+        .filter((role) => role !== member.role)
+        .map((role) => ({
+          label: `Make ${ROLE_LABELS[role].toLowerCase()}`,
+          onClick: () => handleRoleChange(member, role),
+        })),
+      {
+        label: "Remove",
+        danger: true,
+        onClick: () => setDialog({ action: "remove-member", member }),
+      },
+    ];
   }
 
   function canModify(file) {
@@ -384,6 +436,7 @@ export default function Group() {
                   {member.status !== "active" && <span className="member-status">waiting for the key</span>}
                 </span>
                 <span className="role">{ROLE_LABELS[member.role]}</span>
+                {canManageMember(member) && <ItemMenu label={member.name} items={memberActions(member)} />}
               </li>
             ))}
           </ul>
@@ -439,6 +492,29 @@ export default function Group() {
         >
           <p>
             Cancel the invite for <strong>{dialog.invite.email}</strong>? The link stops working immediately.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {dialog?.action === "remove-member" && (
+        <ConfirmDialog
+          title="Remove member"
+          confirmLabel="Remove"
+          busyLabel="Removing..."
+          onConfirm={async () => {
+            const { member } = dialog;
+            await removeMember(group, member);
+            updateGroup((current) => ({
+              ...current,
+              members: current.members.filter((other) => other.userId !== member.userId),
+              needsRotation: current.needsRotation || member.status === "active",
+            }));
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Remove <strong>{dialog.member.name}</strong> from the group? They lose access to its files, but keep
+            anything they already downloaded.
           </p>
         </ConfirmDialog>
       )}

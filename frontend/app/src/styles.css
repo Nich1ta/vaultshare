@@ -325,23 +325,27 @@ button:hover {
   border-radius: var(--radius);
 }
 
-.member-list li,
+.member-list > li,
 .activity li {
   padding: 12px 16px;
   border-bottom: 1px solid var(--background);
 }
 
-.member-list li:last-child,
+.member-list > li:last-child,
 .activity li:last-child {
   border-bottom: none;
 }
 
 /* Members: name on the left, role on the right */
-.member-list li {
+.member-list > li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
+}
+
+.member-list .role {
+  white-space: nowrap;
 }
 
 /* Activity: text on top, time underneath */
@@ -1605,7 +1609,7 @@ a.button-link.secondary:hover {
   color: var(--text-muted);
 }
 
-.invite-list li {
+.invite-list > li {
   padding-right: 8px;
 }
 
