@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import Avatar from "../components/Avatar.jsx";
 import ClippedText from "../components/ClippedText.jsx";
 import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
-import { LockIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import { CloseIcon, LockIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
 import useLeaveWarning from "../components/useLeaveWarning.js";
@@ -45,6 +46,24 @@ const YOUR_ROLE = {
   member: "you're a member",
   "read-only": "you have read-only access",
 };
+
+const ROLE_ORDER = Object.keys(ROLE_LABELS);
+
+function byRole(a, b) {
+  return ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name);
+}
+
+function SuccessNotice({ onClose, children }) {
+  return (
+    <div className="notice success">
+      <LockIcon />
+      <p>{children}</p>
+      <button className="notice-close" aria-label="Close" title="Close" onClick={onClose}>
+        <CloseIcon />
+      </button>
+    </div>
+  );
+}
 
 export default function Group() {
   const { groupId } = useParams();
@@ -356,22 +375,16 @@ export default function Group() {
       </div>
 
       {handedOver.length > 0 && (
-        <div className="notice success">
-          <LockIcon />
-          <p>
-            <strong>Group key sent to {handedOver.join(", ")}.</strong> Your browser encrypted it with their public
-            key, so they can now read the group. The server never saw it.
-          </p>
-        </div>
+        <SuccessNotice onClose={() => setHandedOver([])}>
+          <strong>Group key sent to {handedOver.join(", ")}.</strong> Your browser encrypted it with their public key,
+          so they can now read the group. The server never saw it.
+        </SuccessNotice>
       )}
       {keyReplaced && (
-        <div className="notice success">
-          <LockIcon />
-          <p>
-            <strong>Group key replaced.</strong> Someone left the group, so your browser created a new key and sent it
-            to the remaining members. The old key can&apos;t open new files.
-          </p>
-        </div>
+        <SuccessNotice onClose={() => setKeyReplaced(false)}>
+          <strong>Group key replaced.</strong> Someone left the group, so your browser created a new key and sent it to
+          the remaining members. The old key can&apos;t open new files.
+        </SuccessNotice>
       )}
       {!active && (
         <div className="notice">
@@ -451,8 +464,9 @@ export default function Group() {
         <aside>
           <h3 className="section-label">Members · {group.members.length}</h3>
           <ul className="member-list">
-            {group.members.map((member) => (
+            {[...group.members].sort(byRole).map((member) => (
               <li key={member.userId}>
+                <Avatar name={member.name} userId={member.userId === me ? null : member.userId} />
                 <span className="member-name">
                   <ClippedText className="nav-label">
                     {member.name}

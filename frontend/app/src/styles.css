@@ -1104,6 +1104,12 @@ button.link-inline:hover {
   font-weight: 700;
 }
 
+.avatar.small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.8rem;
+}
+
 .account-text {
   display: flex;
   flex: 1;
@@ -1148,10 +1154,63 @@ button.link-inline:hover {
   margin: 0 0 4px;
 }
 
-.badge.secure {
+.topbar .badge.secure {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  background: #e7f6ec;
+  color: #1a7f37;
+  font-weight: 400;
+}
+
+.topbar .badge.secure:hover {
+  background: #d3eedc;
+}
+
+.dialog.wide {
+  box-sizing: border-box;
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.dialog.wide select {
+  width: 100%;
+}
+
+.comparison {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.875rem;
+}
+
+.comparison th,
+.comparison td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--background);
+  overflow-wrap: anywhere;
+}
+
+.comparison thead td {
+  width: 80px;
+}
+
+.comparison .scrambled {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.comparison img {
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: 4px;
 }
 
 .card-path {
@@ -1463,7 +1522,20 @@ button.with-icon {
 }
 
 .notice p {
+  flex: 1;
   margin: 0;
+}
+
+.notice .notice-close {
+  display: flex;
+  margin: 0;
+  padding: 4px;
+  background: none;
+  color: inherit;
+}
+
+.notice .notice-close:hover {
+  background: rgba(0, 0, 0, 0.06);
 }
 
 .notice.warning {

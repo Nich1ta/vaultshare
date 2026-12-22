@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext.js";
 import { createGroup, listGroups, listMyInvitations } from "../groups.js";
 import ClippedText from "./ClippedText.jsx";
 import Dialog from "./Dialog.jsx";
+import EncryptionPanel from "./EncryptionPanel.jsx";
 import ItemMenu from "./ItemMenu.jsx";
 import StorageMeter from "./StorageMeter.jsx";
 import {
@@ -39,6 +40,8 @@ export default function AppLayout() {
   const [invitations, setInvitations] = useState([]);
   const [newGroup, setNewGroup] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [showEncryption, setShowEncryption] = useState(false);
+  const closeEncryption = useCallback(() => setShowEncryption(false), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,16 +213,18 @@ export default function AppLayout() {
               </button>
             )}
           </div>
-          <span className="badge secure">
+          <button className="badge secure" title="See what the server sees" onClick={() => setShowEncryption(true)}>
             <LockIcon size={14} />
             End-to-end encrypted
-          </span>
+          </button>
         </header>
 
         <main>
           <Outlet context={{ setGroups, refreshGroups, invitations, refreshInvitations }} />
         </main>
       </div>
+
+      {showEncryption && <EncryptionPanel session={session} onClose={closeEncryption} />}
 
       {newGroup && (
         <Dialog title="New group" onClose={closeNewGroup}>

@@ -218,12 +218,19 @@ export function deleteFolder(folder) {
   return api(`/folders/${folder.id}`, { method: "DELETE" });
 }
 
-export async function downloadFile(file) {
+export async function downloadWithSample(file) {
   const res = await api(`/files/${file.id}/content`, { raw: true });
   const ciphertext = new Uint8Array(await res.arrayBuffer());
   await c.checkIntegrity(ciphertext, file.sha256);
   const plaintext = await c.decryptFile(ciphertext, file.fileKey, file.iv);
-  return new Blob([plaintext], { type: file.mimeType });
+  return {
+    blob: new Blob([plaintext], { type: file.mimeType }),
+    sample: `${c.toBase64(ciphertext.slice(0, 90))}...`,
+  };
+}
+
+export async function downloadFile(file) {
+  return (await downloadWithSample(file)).blob;
 }
 
 const PREVIEWABLE_TYPES = new Set([
