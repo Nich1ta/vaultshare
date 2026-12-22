@@ -7,7 +7,7 @@
 - After login, every request must include the token in the header:
   `Authorization: Bearer <token>` (tokens expire after 2 hours, and stop working at once
   after a password change, a recovery or "log out everywhere").
-- Ids follow the data model (`u_...`, `fo_...`, `fi_...`, `g_...`, `inv_...`, `act_...`).
+- Ids follow the data model (`u_...`, `fo_...`, `fi_...`, `g_...`, `inv_...`, `act_...`, `sec_...`).
 - Names, tags and keys arrive **already encrypted** by the browser. The server stores
   them as opaque strings and never sees file contents, names or keys in plain text.
 - Resources that belong to someone else answer `404`, exactly like resources that
@@ -99,6 +99,13 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | PUT    | `/groups/:id/keys`            | Rotate the group key                                    | NFR7       |
 | POST   | `/groups/:id/transfer`        | Make another member the owner `{ userId }`              | FR13       |
 | GET    | `/groups/:id/activity`        | Latest 50 events, newest first                          | FR15       |
+
+### Activity
+
+| Method | URL                  | Description                                                | Req. |
+| ------ | -------------------- | ---------------------------------------------------------- | ---- |
+| GET    | `/activity/groups`   | Latest 100 events of all the user's groups, newest first   | FR15 |
+| GET    | `/activity/security` | Latest 100 security events of the account, newest first    | FR17 |
 
 ### Other
 
@@ -573,3 +580,34 @@ Response `200 OK`: up to 50 events, newest first:
 
 Events are recorded by the server, in the same transaction as the action, so they can't be
 forged by clients. Details only contain ids, never names or contents.
+
+### GET /activity/groups
+
+Response `200 OK`: up to 100 events, newest first, with the same fields as
+`GET /groups/:id/activity` plus `groupId`. Only groups the user is in now are included:
+after leaving a group, its events disappear from the list.
+
+Group and file names are not in the answer, because the server can't read them: the
+browser matches the ids with the names it decrypts.
+
+### GET /activity/security
+
+Response `200 OK`: up to 100 events, newest first:
+
+```json
+[
+  {
+    "id": "sec_7be20c41d9f3",
+    "action": "login_failed",
+    "device": "Chrome on macOS",
+    "createdAt": "2026-12-22T13:05:00.123Z"
+  }
+]
+```
+
+Events: `account_created`, `login`, `login_failed`, `password_changed`, `password_reset`
+(with the recovery key), `recovery_failed`, `logout_all`.
+
+A failed attempt is recorded after the `401` was sent, and only if the email has an
+account. The answer is the same either way and never waits for the log, so the log can't be used to
+find out which emails are registered.

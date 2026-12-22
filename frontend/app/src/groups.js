@@ -6,7 +6,7 @@
  */
 import { api } from "./api.js";
 import * as c from "./crypto.js";
-import { downloadFile, openFileWithKey, uploadEncrypted } from "./vault.js";
+import { downloadFile, listFiles, openFileWithKey, uniqueName, uploadEncrypted, uploadFile } from "./vault.js";
 
 async function openGroup(session, group) {
   if (!group.encryptedGroupKey) return { ...group, name: "Waiting for access", locked: true };
@@ -47,6 +47,14 @@ export async function copyToGroup(group, file, name) {
   const plaintext = await downloadFile(file);
   const copy = new File([plaintext], name, { type: file.mimeType });
   return uploadEncrypted(group.groupKey, copy, name, { groupId: group.id, keyVersion: group.keyVersion }, file.tags);
+}
+
+export async function saveToVault(session, file, folderId) {
+  const plaintext = await downloadFile(file);
+  const neighbours = await listFiles(session, folderId);
+  const name = uniqueName(file.name, new Set(neighbours.map((other) => other.name)));
+  const copy = new File([plaintext], name, { type: file.mimeType });
+  return uploadFile(session, copy, folderId, name, file.tags);
 }
 
 export async function renameGroup(group, name) {

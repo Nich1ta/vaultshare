@@ -135,8 +135,8 @@ export function uniqueName(name, takenNames) {
   return `${base} (${copy})${extension}`;
 }
 
-export function uploadFile(session, file, folderId, name = file.name) {
-  return uploadEncrypted(session.publicKey, file, name, folderId ? { folderId } : {});
+export function uploadFile(session, file, folderId, name = file.name, tags = []) {
+  return uploadEncrypted(session.publicKey, file, name, folderId ? { folderId } : {}, tags);
 }
 
 export async function uploadEncrypted(wrappingKey, file, name, placement, tags = []) {
@@ -364,6 +364,10 @@ export function formatDate(text) {
     month: "short",
     ...(date.getFullYear() !== today.getFullYear() && { year: "numeric" }),
   });
+}
+
+export function formatTime(text) {
+  return new Date(text).toLocaleTimeString("en-GB", { timeStyle: "short" });
 }
 
 export function formatFullDate(text) {

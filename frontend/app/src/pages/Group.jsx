@@ -5,9 +5,11 @@ import Avatar from "../components/Avatar.jsx";
 import ClippedText from "../components/ClippedText.jsx";
 import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
+import GroupActivity from "../components/GroupActivity.jsx";
 import { CloseIcon, LockIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
+import SaveToVaultDialog from "../components/SaveToVaultDialog.jsx";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
@@ -24,6 +26,7 @@ import {
   renameGroup,
   replaceGroupKey,
   ROLE_LABELS,
+  saveToVault,
   sendKeyToMember,
   transferOwnership,
   uploadGroupFile,
@@ -124,10 +127,17 @@ export default function Group() {
         problems,
       };
     }
-    load()
-      .then(({ group: loaded, files: loadedFiles, invites, sentTo, rotated, problems }) => {
+    Promise.resolve()
+      .then(() => (cancelled ? null : load()))
+      .then((result) => {
         if (cancelled) return;
+        const { group: loaded, files: loadedFiles, invites, sentTo, rotated, problems } = result;
         setState({ key: groupId, group: loaded, files: loadedFiles, invites, error: "" });
+        if (!loaded.locked) {
+          setGroups((current) =>
+            current?.map((other) => (other.id === loaded.id && other.locked ? { ...other, ...loaded, locked: false } : other)),
+          );
+        }
         setHandedOver(sentTo);
         setKeyReplaced(rotated);
         setActionError(problems.join(" "));
@@ -140,7 +150,7 @@ export default function Group() {
     return () => {
       cancelled = true;
     };
-  }, [session, groupId, reloads]);
+  }, [session, groupId, reloads, setGroups]);
 
   if (loading) return <p className="empty">Decrypting the group...</p>;
   if (state.error) return <p className="error">{state.error}</p>;
@@ -262,6 +272,22 @@ export default function Group() {
     }
   }
 
+  async function saveCopy(file, folderId, location) {
+    setActionError("");
+    setInfo("");
+    setStatus(`Re-encrypting ${file.name} with a new key for your vault...`);
+    try {
+      const saved = await saveToVault(session, file, folderId);
+      setInfo(`Saved ${saved.name} in ${location}.`);
+      setTimeout(() => setInfo(""), 4000);
+    } catch (err) {
+      setActionError(`Couldn't save ${file.name} to your vault: ${err.message}`);
+    } finally {
+      setStatus("");
+      refreshProfile().catch(() => {});
+    }
+  }
+
   async function handleOpen(file) {
     if (!canPreview(file)) return handleDownload(file);
     const tab = window.open("", "_blank");
@@ -300,6 +326,7 @@ export default function Group() {
     if (!file.unreadable) {
       if (canPreview(file)) actions.push({ label: "Open in new tab", onClick: () => handleOpen(file) });
       actions.push({ label: "Download", onClick: () => handleDownload(file) });
+      actions.push({ label: "Save to my vault...", onClick: () => setDialog({ action: "save-to-vault", file }) });
     }
     if (canModify(file)) {
       if (!file.unreadable) {
@@ -508,6 +535,8 @@ export default function Group() {
               </ul>
             </>
           )}
+
+          <GroupActivity key={group.id} groupId={group.id} me={me} files={files} version={state} />
         </aside>
       </div>
 
@@ -611,6 +640,15 @@ export default function Group() {
           title={`Copy files from your vault to "${group.name}"`}
           confirmLabel="Copy to group"
           onConfirm={copyFromVault}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "save-to-vault" && (
+        <SaveToVaultDialog
+          session={session}
+          file={dialog.file}
+          onConfirm={(folderId, location) => saveCopy(dialog.file, folderId, location)}
           onClose={() => setDialog(null)}
         />
       )}

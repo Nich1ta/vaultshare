@@ -80,7 +80,7 @@ async function resetDatabase() {
   const conn = await connect();
   try {
     await conn.query(
-      "SET FOREIGN_KEY_CHECKS = 0; DROP TABLE IF EXISTS activity, files, invites, group_members, `groups`, folders, users; SET FOREIGN_KEY_CHECKS = 1;",
+      "SET FOREIGN_KEY_CHECKS = 0; DROP TABLE IF EXISTS security_events, activity, files, invites, group_members, `groups`, folders, users; SET FOREIGN_KEY_CHECKS = 1;",
     );
     await conn.query(fs.readFileSync(path.join(BACKEND, "db", "schema.sql"), "utf8"));
   } finally {

@@ -7,6 +7,7 @@ const requireAuth = require("../middleware/auth");
 const { loginLimiter, registerLimiter } = require("../middleware/rate-limit");
 const { removeBlob } = require("../storage");
 const { logActivity } = require("../activity");
+const { insertSecurityEvent, logSecurity, logFailedAttempt } = require("../security-log");
 
 const router = express.Router();
 const scrypt = promisify(crypto.scrypt);
@@ -112,6 +113,7 @@ router.post("/register", registerLimiter, async (req, res) => {
         recoveryEncryptedPrivateKey,
       ],
     );
+    await logSecurity(req, id, "account_created");
 
     res.status(201).json({
       id,
@@ -150,10 +152,12 @@ router.post("/login", loginLimiter, async (req, res) => {
     );
 
     if (!user || !valid) {
-      return res.status(401).json({ error: "Invalid email or password" });
+      res.status(401).json({ error: "Invalid email or password" });
+      return logFailedAttempt(req, normalizedEmail, "login_failed");
     }
 
     const token = signToken(user.id, user.token_version);
+    await logSecurity(req, user.id, "login");
 
     res.json({
       token,
@@ -173,15 +177,14 @@ router.post("/recover/start", loginLimiter, async (req, res) => {
   if (!isString(email, recoveryLoginKey)) {
     return res.status(400).json({ error: "Missing or invalid fields" });
   }
+  const normalizedEmail = email.trim().toLowerCase();
 
   try {
-    const user = await checkRecovery(
-      pool,
-      email.trim().toLowerCase(),
-      recoveryLoginKey,
-    );
-    if (!user)
-      return res.status(401).json({ error: "Invalid email or recovery key" });
+    const user = await checkRecovery(pool, normalizedEmail, recoveryLoginKey);
+    if (!user) {
+      res.status(401).json({ error: "Invalid email or recovery key" });
+      return logFailedAttempt(req, normalizedEmail, "recovery_failed");
+    }
     res.json({
       recoveryEncryptedPrivateKey: user.recovery_encrypted_private_key,
     });
@@ -219,15 +222,12 @@ router.post("/recover/finish", loginLimiter, async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    const user = await checkRecovery(
-      conn,
-      email.trim().toLowerCase(),
-      recoveryLoginKey,
-      true,
-    );
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await checkRecovery(conn, normalizedEmail, recoveryLoginKey, true);
     if (!user) {
       await conn.rollback();
-      return res.status(401).json({ error: "Invalid email or recovery key" });
+      res.status(401).json({ error: "Invalid email or recovery key" });
+      return logFailedAttempt(req, normalizedEmail, "recovery_failed");
     }
 
     await conn.query(
@@ -244,6 +244,7 @@ router.post("/recover/finish", loginLimiter, async (req, res) => {
         user.id,
       ],
     );
+    await insertSecurityEvent(req, user.id, "password_reset", conn);
     await conn.commit();
     res.status(204).end();
   } catch (err) {
@@ -281,6 +282,7 @@ router.post("/password", requireAuth, loginLimiter, async (req, res) => {
        WHERE id = ?`,
       [await hashLoginKey(newLoginKey), newKeySalt, newEncryptedPrivateKey, req.userId],
     );
+    await insertSecurityEvent(req, req.userId, "password_changed", conn);
     await conn.commit();
 
     
@@ -301,6 +303,7 @@ router.post("/logout-all", requireAuth, async (req, res) => {
       "UPDATE users SET token_version = token_version + 1 WHERE id = ?",
       [req.userId],
     );
+    await logSecurity(req, req.userId, "logout_all");
     res.status(204).end();
   } catch (err) {
     console.error(err);

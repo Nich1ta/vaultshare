@@ -335,6 +335,21 @@ router.patch("/:id/members/:userId", async (req, res) => {
         .json({ error: "Member already has the group key" });
     }
 
+    if (encryptedGroupKey !== undefined) {
+      const [sent] = await pool.query(
+        `UPDATE group_members SET encrypted_group_key = ?, status = 'active'
+         WHERE group_id = ? AND user_id = ? AND status = 'pending_key'`,
+        [encryptedGroupKey, groupId, userId],
+      );
+      if (sent.affectedRows === 0) {
+        return res
+          .status(409)
+          .json({ error: "Member already has the group key" });
+      }
+      await logActivity(groupId, req.userId, "key_sent", {
+        targetUserId: userId,
+      });
+    }
     if (role !== undefined) {
       await pool.query(
         "UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?",
@@ -343,16 +358,6 @@ router.patch("/:id/members/:userId", async (req, res) => {
       await logActivity(groupId, req.userId, "role_changed", {
         targetUserId: userId,
         role,
-      });
-    }
-    if (encryptedGroupKey !== undefined) {
-      await pool.query(
-        `UPDATE group_members SET encrypted_group_key = ?, status = 'active'
-         WHERE group_id = ? AND user_id = ?`,
-        [encryptedGroupKey, groupId, userId],
-      );
-      await logActivity(groupId, req.userId, "key_sent", {
-        targetUserId: userId,
       });
     }
 

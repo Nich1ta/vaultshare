@@ -24,6 +24,7 @@ app.use("/api/folders", require("./routes/folders"));
 app.use("/api/files", require("./routes/files"));
 app.use("/api/groups", require("./routes/groups").router);
 app.use("/api/invites", require("./routes/invites"));
+app.use("/api/activity", require("./routes/activity"));
 
 app.get("/api/health", async (req, res) => {
   try {

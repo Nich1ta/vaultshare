@@ -31,13 +31,18 @@ VaultShare is a web application for storing personal files and sharing them with
 - Roles: owner, admin, member, read-only; changing roles, removing members, leaving, and transferring ownership
 - Shared files, encrypted with the group key: upload from the computer or copy from the vault, tags with a tag filter
 - Automatic key rotation when a member leaves or is removed: the remaining members get a new key, and every file key is wrapped again
+- Activity preview with the group's latest events, linked to its full log
+- "Save to my vault": a personal copy of a group file, re-encrypted in the browser with a new key
 - Files added to a group count toward the storage of whoever added them
+
+### Activity page
+
+- "Groups": the events of all the user's groups in one list, or of one chosen group
+- "Security": the account's own log (logins, failed attempts, password changes and resets), with the browser and system used but never the IP address, kept for 90 days
 
 ### Planned
 
 - Settings: password change, "log out everywhere" and account deletion (the API is ready)
-- Group activity panel, an Activity page for all groups, and an account security log
-- "Save to my vault" for group files
 - Favorites
 
 ### Future work
@@ -66,7 +71,7 @@ All encryption and decryption runs in the browser through the **Web Crypto API**
 
 Private keys are kept in memory as non-extractable keys and are never sent to the server in readable form.
 
-Other measures: permissions checked server-side on every request, group key rotation when a member leaves, rate limiting, request size limits, an activity log recorded by the server, and preview restricted to safe file types (no HTML or SVG), so a malicious file can't run scripts in the app.
+Other measures: permissions checked server-side on every request, group key rotation when a member leaves, rate limiting, request size limits, a group activity log and an account security log recorded by the server, and preview restricted to safe file types (no HTML or SVG), so a malicious file can't run scripts in the app.
 
 ---
 
@@ -82,7 +87,8 @@ Node.js + Express server
   ├── /api/folders  → folders
   ├── /api/files    → upload and download of encrypted files
   ├── /api/groups   → groups, members, keys, invites sent
-  └── /api/invites  → invitations received, accept and decline
+  ├── /api/invites  → invitations received, accept and decline
+  └── /api/activity → events of all groups, account security log
           │
           ▼
 MySQL + file storage on disk (encrypted data only)
@@ -119,12 +125,13 @@ vaultshare/
 - [x] Backend: groups, signed and in-app invites, roles, group files, activity log
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
-- [x] Automated API tests (157 tests, see `backend/test/results.md`)
+- [x] Backend: account security log
+- [x] Automated API tests (175 tests, see `backend/test/results.md`)
 - [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
 - [x] React frontend: sign-up, login and account recovery
 - [x] React frontend: vault (folders, encrypted upload and download, preview, search, zip download)
 - [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
-- [ ] React frontend: group activity, Activity page, "Save to my vault"
+- [x] React frontend: group activity, Activity page, "Save to my vault"
 - [ ] React frontend: settings (password change, logout everywhere, account deletion)
 - [ ] Production setup: Express serving the built frontend, security headers
 - [ ] Final report and security documentation

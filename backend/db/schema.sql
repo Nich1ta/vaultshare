@@ -110,3 +110,21 @@ CREATE TABLE IF NOT EXISTS activity (
     FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE SET NULL,
     INDEX (group_id, created_at)
 );
+
+CREATE TABLE IF NOT EXISTS security_events (
+    id VARCHAR(20) PRIMARY KEY,
+    user_id VARCHAR(20) NOT NULL,
+    action ENUM(
+        'account_created',
+        'login',
+        'login_failed',
+        'password_changed',
+        'password_reset',
+        'recovery_failed',
+        'logout_all'
+    ) NOT NULL,
+    device VARCHAR(50) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    INDEX (user_id, created_at)
+);

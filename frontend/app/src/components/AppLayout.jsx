@@ -124,7 +124,10 @@ export default function AppLayout() {
           </NavLink>
           <ComingSoon icon={<StarIcon />}>Favorites</ComingSoon>
           <ComingSoon icon={<ClockIcon />}>Expiring documents</ComingSoon>
-          <ComingSoon icon={<ActivityIcon />}>Activity</ComingSoon>
+          <NavLink to="/activity">
+            <ActivityIcon />
+            <span className="nav-label">Activity</span>
+          </NavLink>
           <NavLink to="/invitations">
             <MailIcon />
             <span className="nav-label">Invitations</span>

@@ -12,11 +12,13 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 - `routes/files.js`: encrypted file upload, list, download, move/rename/tags, delete
 - `routes/groups.js`: groups, members, invites, key rotation, activity
 - `routes/invites.js`: accepting an invite
+- `routes/activity.js`: events of all my groups, account security log
 - `middleware/auth.js`: checks the JWT on protected routes
 - `middleware/rate-limit.js`: rate limits for login, sign-up and the whole API
 - `storage.js`: where the encrypted files are stored on disk
 - `invite-signature.js`: HMAC signatures of invite links
 - `activity.js`: records events in a group's activity log
+- `security-log.js`: records logins, failed attempts and password changes of an account
 - `test/`: automated API tests (see below)
 
 ## Run

@@ -174,3 +174,23 @@ with its secret key, and compares it with the one in the link.
 | `action`    | One of `"group_created"`, `"member_joined"`, `"member_left"`, `"member_removed"`, `"role_changed"`, `"key_sent"`, `"key_rotated"`, `"file_uploaded"`, `"file_deleted"`, `"ownership_transferred"` |
 | `details`   | JSON with ids only (e.g. `targetUserId`, `fileId`, `role`, `keyVersion`), never names or contents                                                                      |
 | `createdAt` | With milliseconds, so events in the same second keep their order                                                                                                       |
+
+## Security event
+
+```json
+{
+  "id": "sec_7be20c41d9f3",
+  "userId": "u_8f3a2c",
+  "action": "login_failed",
+  "device": "Chrome on macOS",
+  "createdAt": "2026-12-22T13:05:00.123Z"
+}
+```
+
+| Field    | Description                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId` | The account the event is about. Only this user can read it; deleting the account deletes its events                                                           |
+| `action` | One of `"account_created"`, `"login"`, `"login_failed"`, `"password_changed"`, `"password_reset"`, `"recovery_failed"`, `"logout_all"`                          |
+| `device` | Browser and system, taken from the `User-Agent` header, or `null` if unknown. The full header and the IP address are not stored, to keep as little as possible |
+
+Events older than 90 days are deleted the next time the account is used: after a successful login or sign-up, or after logging out everywhere.

@@ -10,6 +10,7 @@ and the qualities it must have (non-functional requirements).
 - FR1. The user can register with name, email and password.
 - FR2. The user can log in and log out.
 - FR3. After registration, the user receives a recovery key to restore access to their files if they forget the password.
+- FR17. The user can see the security events of their account: logins, failed attempts, password changes and resets.
 
 ### Personal vault
 
@@ -58,7 +59,7 @@ and the qualities it must have (non-functional requirements).
 
 ## Priorities
 
-- **Core (required for the exam):** FR1–FR8, FR10–FR15, NFR1–NFR12
+- **Core (required for the exam):** FR1–FR8, FR10–FR15, FR17, NFR1–NFR12
 - **Future work (not planned for the exam):** FR9 (expiry reminders), FR16 (public share links)
 
 FR5 (preview) and FR7 (search by name, tag and date) run in the browser, because names and tags
