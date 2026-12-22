@@ -26,7 +26,7 @@
 | `404 Not Found`         | The resource doesn't exist, or it isn't yours                                              |
 | `409 Conflict`          | The request clashes with the current state (email taken, outdated key version...)          |
 | `410 Gone`              | The invite expired or was already used                                                     |
-| `413 Payload Too Large` | File bigger than 100 MB                                                                    |
+| `413 Payload Too Large` | File bigger than 100 MB, or JSON bigger than 100 KB (3 MB for a key rotation)              |
 | `429 Too Many Requests` | Rate limit reached                                                                         |
 
 All errors have the form `{ "error": "message" }`.

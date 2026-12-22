@@ -130,4 +130,35 @@ describe("Key rotation", () => {
       log.map((a) => [a.action, a.details]),
     );
   });
+
+  it("rotates the key of a group with 2000 files", async () => {
+    const rows = Array.from({ length: 2000 }, (_, i) => [
+      `fi_bulk${i}`, owner.id, group.id, "name", "text/plain", 1, "iv", "old-key", "0".repeat(64),
+    ]);
+    await h.query(
+      "INSERT INTO files (id, owner_id, group_id, encrypted_name, mime_type, size, iv, encrypted_key, sha256) VALUES ?",
+      [rows],
+    );
+    const files = h.expectStatus(await api.get(`/files?groupId=${group.id}`, { token: owner.token }), 200);
+    const body = {
+      ...complete(),
+      keyVersion: 3,
+      fileKeys: files.map((file) => ({ fileId: file.id, encryptedKey: "k".repeat(80) })),
+    };
+    h.expectEqual(
+      h.expectStatus(await rotate(owner, body), 200),
+      { keyVersion: 3, needsRotation: false },
+      "the result of the rotation",
+    );
+  });
+
+  it("refuses large requests everywhere else (413)", async () => {
+    const json = { encryptedName: "n".repeat(200 * 1024), keyVersion: 3 };
+    h.expectStatus(await api.patch(`/groups/${group.id}`, { token: owner.token, json }), 413);
+  });
+
+  it("refuses a large rotation without a token (401)", async () => {
+    const json = { encryptedName: "n".repeat(200 * 1024) };
+    h.expectStatus(await api.put(`/groups/${group.id}/keys`, { json }), 401);
+  });
 });
