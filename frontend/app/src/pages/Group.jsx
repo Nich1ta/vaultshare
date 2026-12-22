@@ -15,13 +15,16 @@ import {
   changeRole,
   copyToGroup,
   deleteGroup,
+  leaveGroup,
   listGroupFiles,
   listInvites,
   loadGroup,
   removeMember,
   renameGroup,
+  replaceGroupKey,
   ROLE_LABELS,
   sendKeyToMember,
+  transferOwnership,
   uploadGroupFile,
 } from "../groups.js";
 import {
@@ -51,6 +54,8 @@ export default function Group() {
   const [view, changeView] = useViewPreference();
   const [state, setState] = useState({ key: null, group: null, files: [], invites: [], error: "" });
   const [handedOver, setHandedOver] = useState([]);
+  const [keyReplaced, setKeyReplaced] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const [info, setInfo] = useState("");
   const [status, setStatus] = useState("");
   const [actionError, setActionError] = useState("");
@@ -65,11 +70,12 @@ export default function Group() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const loaded = await loadGroup(session, groupId);
+      let loaded = await loadGroup(session, groupId);
       const active = loaded.myStatus === "active" && !loaded.locked;
       const manages = active && (loaded.myRole === "owner" || loaded.myRole === "admin");
       const sentTo = [];
-      const failed = [];
+      const problems = [];
+      let rotated = false;
       if (manages) {
         for (const member of loaded.members.filter((m) => m.status !== "active")) {
           try {
@@ -78,7 +84,15 @@ export default function Group() {
             member.status = "active";
           } catch (err) {
             if (err.status === 409) member.status = "active";
-            else failed.push(member.name);
+            else problems.push(`Couldn't send the group key to ${member.name}. Reload the group to try again.`);
+          }
+        }
+        if (loaded.needsRotation) {
+          try {
+            loaded = await replaceGroupKey(session, loaded);
+            rotated = true;
+          } catch (err) {
+            problems.push(`Couldn't replace the group key: ${err.message}.`);
           }
         }
       }
@@ -87,19 +101,17 @@ export default function Group() {
         files: active ? await listGroupFiles(loaded) : [],
         invites: manages ? await listInvites(loaded) : [],
         sentTo,
-        failed,
+        rotated,
+        problems,
       };
     }
     load()
-      .then(({ group: loaded, files: loadedFiles, invites, sentTo, failed }) => {
+      .then(({ group: loaded, files: loadedFiles, invites, sentTo, rotated, problems }) => {
         if (cancelled) return;
         setState({ key: groupId, group: loaded, files: loadedFiles, invites, error: "" });
         setHandedOver(sentTo);
-        setActionError(
-          failed.length > 0
-            ? `Couldn't send the group key to ${failed.join(", ")}. Reload the group to try again.`
-            : "",
-        );
+        setKeyReplaced(rotated);
+        setActionError(problems.join(" "));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -109,7 +121,7 @@ export default function Group() {
     return () => {
       cancelled = true;
     };
-  }, [session, groupId]);
+  }, [session, groupId, reloads]);
 
   if (loading) return <p className="empty">Decrypting the group...</p>;
   if (state.error) return <p className="error">{state.error}</p>;
@@ -177,6 +189,9 @@ export default function Group() {
           label: `Make ${ROLE_LABELS[role].toLowerCase()}`,
           onClick: () => handleRoleChange(member, role),
         })),
+      ...(group.myRole === "owner" && member.status === "active"
+        ? [{ label: "Make owner", onClick: () => setDialog({ action: "transfer", member }) }]
+        : []),
       {
         label: "Remove",
         danger: true,
@@ -286,7 +301,7 @@ export default function Group() {
     ...(manager ? [{ label: "Rename group", onClick: () => setDialog({ action: "rename-group" }) }] : []),
     ...(group.myRole === "owner"
       ? [{ label: "Delete group", danger: true, onClick: () => setDialog({ action: "delete-group" }) }]
-      : []),
+      : [{ label: "Leave group", danger: true, onClick: () => setDialog({ action: "leave-group" }) }]),
   ];
 
   return (
@@ -349,6 +364,15 @@ export default function Group() {
           </p>
         </div>
       )}
+      {keyReplaced && (
+        <div className="notice success">
+          <LockIcon />
+          <p>
+            <strong>Group key replaced.</strong> Someone left the group, so your browser created a new key and sent it
+            to the remaining members. The old key can&apos;t open new files.
+          </p>
+        </div>
+      )}
       {!active && (
         <div className="notice">
           <LockIcon />
@@ -364,6 +388,7 @@ export default function Group() {
           <p>
             <strong>Uploads are paused.</strong> Someone left the group, so its key has to be replaced before new
             files are added. This way, they can&apos;t read anything uploaded from now on.
+            {!manager && " This happens the next time an owner or admin opens the group."}
           </p>
         </div>
       )}
@@ -509,12 +534,59 @@ export default function Group() {
               members: current.members.filter((other) => other.userId !== member.userId),
               needsRotation: current.needsRotation || member.status === "active",
             }));
+            setReloads((count) => count + 1);
           }}
           onClose={() => setDialog(null)}
         >
           <p>
             Remove <strong>{dialog.member.name}</strong> from the group? They lose access to its files, but keep
             anything they already downloaded.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {dialog?.action === "transfer" && (
+        <ConfirmDialog
+          title="Transfer ownership"
+          confirmLabel="Transfer"
+          busyLabel="Transferring..."
+          onConfirm={async () => {
+            const { member } = dialog;
+            await transferOwnership(group, member);
+            const newRoles = { [member.userId]: "owner", [me]: "admin" };
+            updateGroup((current) => ({
+              ...current,
+              myRole: "admin",
+              members: current.members.map((other) => ({ ...other, role: newRoles[other.userId] ?? other.role })),
+            }));
+            setGroups((current) =>
+              current?.map((other) => (other.id === group.id ? { ...other, myRole: "admin" } : other)),
+            );
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Make <strong>{dialog.member.name}</strong> the owner of this group? You become an admin, and only the new
+            owner can give the group back to you.
+          </p>
+        </ConfirmDialog>
+      )}
+
+      {dialog?.action === "leave-group" && (
+        <ConfirmDialog
+          title="Leave group"
+          confirmLabel="Leave group"
+          busyLabel="Leaving..."
+          onConfirm={async () => {
+            await leaveGroup(session, group);
+            setGroups((current) => current?.filter((other) => other.id !== group.id));
+            navigate("/vault");
+          }}
+          onClose={() => setDialog(null)}
+        >
+          <p>
+            Leave <strong>{group.locked ? "this group" : group.name}</strong>? You lose access to its files, and the
+            ones you shared stay in the group. To come back, you need a new invitation.
           </p>
         </ConfirmDialog>
       )}

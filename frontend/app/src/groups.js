@@ -106,6 +106,32 @@ export function transferOwnership(group, member) {
   return api(`/groups/${group.id}/transfer`, { method: "POST", json: { userId: member.userId } });
 }
 
+async function rotateKey(group) {
+  const files = await listGroupFiles(group);
+  if (files.some((file) => file.unreadable)) {
+    throw new Error("some files can't be read with the current key. Delete them, then reload the group");
+  }
+  const { groupKey, body } = await c.rotateGroupKey({
+    oldGroupKey: group.groupKey,
+    name: group.name,
+    keyVersion: group.keyVersion,
+    members: group.members.filter((member) => member.status === "active"),
+    files,
+  });
+  await api(`/groups/${group.id}/keys`, { method: "PUT", json: body });
+  return { ...group, groupKey, keyVersion: body.keyVersion, needsRotation: false };
+}
+
+export async function replaceGroupKey(session, group) {
+  try {
+    return await rotateKey(group);
+  } catch (err) {
+    if (err.status !== 400 && err.status !== 409) throw err;
+    const latest = await loadGroup(session, group.id);
+    return latest.needsRotation ? rotateKey(latest) : latest;
+  }
+}
+
 export const ROLE_LABELS = {
   owner: "Owner",
   admin: "Admin",
