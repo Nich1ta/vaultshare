@@ -12,27 +12,40 @@ VaultShare is a web application for storing personal files and sharing them with
 
 ### Personal vault
 
-- Encrypted upload and download, with an integrity check (SHA-256) on every file
-- Folders and subfolders, encrypted tags, moving and renaming files
-- Search by name, tag and date (in the browser, since names and tags are encrypted)
-- In-browser preview of PDFs and images
-- Storage quota (10 GB per user)
-- Account recovery with a single-use recovery key
-- Password change, "log out everywhere" and account deletion
+- Encrypted upload (button or drag & drop), with an integrity check (SHA-256) on every download
+- Folders and subfolders: create, rename, move (with protection against moving a folder into itself) and delete
+- Files: rename, move, encrypted tags, delete, and duplicate names handled automatically
+- Preview in a new tab for PDFs, images, text, audio and video, decrypted in memory; other types are downloaded
+- Download a whole folder as a `.zip`, built and decrypted in the browser
+- Search by name and `#tag` across the whole vault (in the browser, since names and tags are encrypted)
+- Grid and list views
+- Storage quota (10 GB per user), with personal and group usage shown separately
+- Account recovery with a recovery key, and changing the display name
+- "What the server sees": a side-by-side view of a file as stored on the server and as decrypted in the browser
 
 ### Groups
 
-- Group creation, with invite links that are signed, personal, single-use and expire after 7 days
-- Roles: owner, admin, member, read-only, and transferring ownership
-- Pending invites can be listed and cancelled
-- Shared files, encrypted with a group key that the server never sees
-- The group key is rotated when a member leaves or is removed
-- Group activity log
+- Group creation, renaming and deletion, with names encrypted with the group key
+- In-app invitations by email, with accept and decline; an optional signed link (personal, single-use, valid for 7 days) to share by hand
+- Automatic key handover: when an owner or admin opens the group, their browser encrypts the group key for each new member
+- Roles: owner, admin, member, read-only; changing roles, removing members, leaving, and transferring ownership
+- Shared files, encrypted with the group key: upload from the computer or copy from the vault, tags with a tag filter
+- Automatic key rotation when a member leaves or is removed: the remaining members get a new key, and every file key is wrapped again
+- Files added to a group count toward the storage of whoever added them
+
+### Planned
+
+- Settings: password change, "log out everywhere" and account deletion (the API is ready)
+- Group activity panel, an Activity page for all groups, and an account security log
+- "Save to my vault" for group files
+- Favorites
 
 ### Future work
 
 - Optional expiry dates on documents, with reminders
 - Time-limited links to a single file, for people without an account
+- Folders inside groups (groups are organized with tags for now, which keeps key rotation simple)
+- Comparing public-key fingerprints, so users don't have to trust the server to hand out the right keys
 
 ---
 
@@ -53,7 +66,7 @@ All encryption and decryption runs in the browser through the **Web Crypto API**
 
 Private keys are kept in memory as non-extractable keys and are never sent to the server in readable form.
 
-Other measures: permissions checked server-side on every request, group key rotation when a member leaves, login rate limiting, activity log.
+Other measures: permissions checked server-side on every request, group key rotation when a member leaves, rate limiting, request size limits, an activity log recorded by the server, and preview restricted to safe file types (no HTML or SVG), so a malicious file can't run scripts in the app.
 
 ---
 
@@ -68,7 +81,8 @@ Node.js + Express server
   ├── /api/auth     → register, login, JWT
   ├── /api/folders  → folders
   ├── /api/files    → upload and download of encrypted files
-  └── /api/groups   → groups, invites, members, keys
+  ├── /api/groups   → groups, members, keys, invites sent
+  └── /api/invites  → invitations received, accept and decline
           │
           ▼
 MySQL + file storage on disk (encrypted data only)
@@ -102,16 +116,19 @@ vaultshare/
 - [x] Requirements, data model and REST API design
 - [x] Backend: authentication, recovery key, rate limiting
 - [x] Backend: folders, encrypted file upload and download, tags
-- [x] Backend: groups, signed invites, roles, group files, activity log
+- [x] Backend: groups, signed and in-app invites, roles, group files, activity log
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
 - [x] Automated API tests (157 tests, see `backend/test/results.md`)
 - [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
 - [x] React frontend: sign-up, login and account recovery
-- [ ] React frontend: vault (folders, encrypted upload and download)
-- [ ] React frontend: groups, invites, shared files, key rotation
+- [x] React frontend: vault (folders, encrypted upload and download, preview, search, zip download)
+- [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
+- [ ] React frontend: group activity, Activity page, "Save to my vault"
+- [ ] React frontend: settings (password change, logout everywhere, account deletion)
+- [ ] Production setup: Express serving the built frontend, security headers
 - [ ] Final report and security documentation
-- [ ] Future work: expiry reminders, public share links
+- [ ] Future work: expiry reminders, public share links, folders in groups
 
 ## Running locally
 
