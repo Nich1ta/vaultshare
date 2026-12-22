@@ -10,7 +10,7 @@
   --background: #f2f4f7;
   --surface: white;
   --radius: 8px;
-  --content-width: 1280px;
+  --content-width: 1800px;
 }
 
 /* ===========================
@@ -213,7 +213,7 @@ button:hover {
    =========================== */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(200px, 17%, 240px), 1fr));
   gap: 16px;
 }
 
@@ -309,7 +309,7 @@ button:hover {
 /* Two columns: members + files | activity */
 .group-layout {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 28%, 360px);
   gap: 32px;
   align-items: start;
 }
@@ -344,8 +344,16 @@ button:hover {
   gap: 8px;
 }
 
+.member-list .member-name {
+  flex: 1;
+}
+
 .member-list .role {
   white-space: nowrap;
+}
+
+.member-list:has(.item-menu) .role:last-child {
+  margin-right: 44px;
 }
 
 /* Activity: text on top, time underneath */
@@ -852,6 +860,22 @@ button.danger:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+}
+
+.file-name {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.file-name-start {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-name-end {
+  flex-shrink: 0;
 }
 
 .visually-hidden {

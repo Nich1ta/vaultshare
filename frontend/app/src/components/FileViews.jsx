@@ -3,7 +3,7 @@
  * toggle, and the file collection itself in grid or list view. Used by the
  * personal vault and by group pages.
  */
-import ClippedText from "./ClippedText.jsx";
+import FileName from "./FileName.jsx";
 import ItemMenu from "./ItemMenu.jsx";
 import { GridIcon, ListIcon } from "./Icons.jsx";
 import { fileType, formatDate, formatFullDate, formatSize, pathLabel } from "../vault.js";
@@ -59,9 +59,7 @@ export function FileCollection({ files, view, status, onOpen, actionsFor, titleF
               title={titleFor(file) || undefined}
             >
               <TypeBadge file={file} />
-              <ClippedText as="p" className="card-title">
-                {file.name}
-              </ClippedText>
+              <FileName as="p" className="card-title" name={file.name} />
               <p className="card-meta" title={formatFullDate(file.createdAt)}>
                 {formatSize(file.size)} · {formatDate(file.createdAt)}
               </p>
@@ -101,7 +99,7 @@ export function FileCollection({ files, view, status, onOpen, actionsFor, titleF
                 title={titleFor(file) || undefined}
               >
                 <TypeBadge file={file} />
-                <ClippedText className="row-name">{file.name}</ClippedText>
+                <FileName className="row-name" name={file.name} />
                 <Tags tags={file.tags} />
               </button>
             </td>
