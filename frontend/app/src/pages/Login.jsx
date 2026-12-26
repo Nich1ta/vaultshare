@@ -3,30 +3,13 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { logIn, loginErrorMessage } from "../account.js";
 import { useAuth } from "../auth/AuthContext.js";
 import { returnTarget } from "../auth/redirect.js";
+import { readRememberedEmail, rememberEmail } from "../auth/remembered-email.js";
 import ServerStatus from "../components/ServerStatus.jsx";
-
-const EMAIL_KEY = "vaultshare.email";
-
-function readRememberedEmail() {
-  try {
-    return localStorage.getItem(EMAIL_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-function rememberEmail(email) {
-  try {
-    localStorage.setItem(EMAIL_KEY, email.trim().toLowerCase());
-  } catch {
-    return;
-  }
-}
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn } = useAuth();
+  const { signIn, farewell } = useAuth();
   const [email, setEmail] = useState(readRememberedEmail);
   const [remembered] = useState(() => Boolean(readRememberedEmail()));
   const [password, setPassword] = useState("");
@@ -53,6 +36,11 @@ export default function Login() {
       <main className="auth-card">
         <h1>VaultShare</h1>
         <p className="tagline">Your files, encrypted and shared safely</p>
+        {farewell && (
+          <p className="farewell" role="status">
+            {farewell}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="email">Email</label>

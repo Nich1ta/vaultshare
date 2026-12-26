@@ -21,8 +21,8 @@
 | `201 Created`           | A new resource was created                                                                 |
 | `204 No Content`        | Succeeded, nothing to return (e.g. after a delete)                                         |
 | `400 Bad Request`       | Missing or invalid data (wrong types, invalid JSON, hash mismatch...)                      |
-| `401 Unauthorized`      | Missing, invalid or expired token, or wrong credentials                                    |
-| `403 Forbidden`         | You can see the resource but aren't allowed to do this (e.g. a read-only member uploading) |
+| `401 Unauthorized`      | Missing, invalid or expired token, or wrong credentials at login or recovery               |
+| `403 Forbidden`         | You can see the resource but aren't allowed to do this (e.g. a read-only member uploading), or the password confirming an action is wrong |
 | `404 Not Found`         | The resource doesn't exist, or it isn't yours                                              |
 | `409 Conflict`          | The request clashes with the current state (email taken, outdated key version...)          |
 | `410 Gone`              | The invite expired or was already used                                                     |
@@ -258,10 +258,11 @@ Request: `{ "currentLoginKey": "...", "newLoginKey": "...", "newKeySalt": "...",
 
 Response `200 OK`: `{ "token": "eyJ..." }`, a new token for this device.
 
-Errors: `400`, `401` wrong current password, `429`.
+Errors: `400`, `403` wrong current password, `429`.
 
 The current password is required even with a valid token, so a stolen token isn't enough
-to take over the account. The browser re-encrypts the private key with the new password;
+to take over the account. A wrong one answers `403` and not `401`, because the session is still
+valid: the browser logs out only on a `401`. The browser re-encrypts the private key with the new password;
 the recovery key doesn't change. Every token issued before stops working: each user has a
 `tokenVersion`, written inside every token and checked on every request, and a password
 change increments it.
@@ -275,7 +276,7 @@ including the one used for this request.
 
 Request: `{ "loginKey": "..." }`
 
-Response `204`. Errors: `401` wrong password, `409` the user still owns groups
+Response `204`. Errors: `403` wrong password, `409` the user still owns groups
 (the response lists them in `groupIds`: transfer or delete them first), `429`.
 
 Deletes the user, their folders and every file they uploaded (personal and in groups),

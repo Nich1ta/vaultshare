@@ -273,7 +273,7 @@ router.post("/password", requireAuth, loginLimiter, async (req, res) => {
     
     if (!(await verifyLoginKey(currentLoginKey, rows[0].login_key_hash))) {
       await conn.rollback();
-      return res.status(401).json({ error: "Wrong current password" });
+      return res.status(403).json({ error: "Wrong current password" });
     }
 
     await conn.query(
@@ -362,7 +362,7 @@ router.delete("/me", requireAuth, loginLimiter, async (req, res) => {
     );
     if (!(await verifyLoginKey(loginKey, users[0].login_key_hash))) {
       await conn.rollback();
-      return res.status(401).json({ error: "Wrong password" });
+      return res.status(403).json({ error: "Wrong password" });
     }
 
     

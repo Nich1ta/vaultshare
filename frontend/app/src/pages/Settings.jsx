@@ -1,6 +1,12 @@
+/*
+ * Settings: account details, storage, password, sessions and account deletion.
+ */
 import { useState } from "react";
-import { changeName } from "../account.js";
+import { accountErrorMessage, changeName, logOutEverywhere } from "../account.js";
 import { useAuth } from "../auth/AuthContext.js";
+import { forgetEmail } from "../auth/remembered-email.js";
+import { ChangePasswordDialog, DeleteAccountDialog } from "../components/AccountDialogs.jsx";
+import { ConfirmDialog } from "../components/FileDialogs.jsx";
 import StorageMeter from "../components/StorageMeter.jsx";
 import { formatFullDate } from "../vault.js";
 
@@ -81,7 +87,24 @@ function NameField() {
 }
 
 export default function Settings() {
-  const { session, profile } = useAuth();
+  const { session, profile, signOut } = useAuth();
+  const [dialog, setDialog] = useState(null);
+  const [passwordChanged, setPasswordChanged] = useState(false);
+  const closeDialog = () => setDialog(null);
+
+  async function endAllSessions() {
+    try {
+      await logOutEverywhere();
+    } catch (err) {
+      throw new Error(accountErrorMessage(err), { cause: err });
+    }
+    signOut("You're logged out on every device.");
+  }
+
+  function leaveForGood() {
+    forgetEmail();
+    signOut("Your account and all your files were deleted.");
+  }
 
   return (
     <>
@@ -107,6 +130,71 @@ export default function Settings() {
         <h3 className="section-label">Storage</h3>
         <StorageMeter profile={profile} detailed />
       </section>
+
+      <section className="settings-card">
+        <h3 className="section-label">Security</h3>
+        <div className="setting-row">
+          <div>
+            <p>Password</p>
+            <p className="hint">It also protects your encryption keys. Changing it logs out your other devices.</p>
+            {passwordChanged && (
+              <p className="saved" role="status">
+                Password changed. Your other devices were logged out.
+              </p>
+            )}
+          </div>
+          <button
+            className="secondary"
+            onClick={() => {
+              setPasswordChanged(false);
+              setDialog("password");
+            }}
+          >
+            Change password
+          </button>
+        </div>
+        <div className="setting-row">
+          <div>
+            <p>Log out everywhere</p>
+            <p className="hint">Ends every session, including this one. Useful if you left a device logged in.</p>
+          </div>
+          <button className="secondary" onClick={() => setDialog("sessions")}>
+            Log out everywhere
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-card">
+        <h3 className="section-label">Delete account</h3>
+        <div className="setting-row">
+          <p className="hint">Deletes your account and every file you uploaded, forever.</p>
+          <button className="danger" onClick={() => setDialog("delete")}>
+            Delete account
+          </button>
+        </div>
+      </section>
+
+      {dialog === "password" && (
+        <ChangePasswordDialog
+          onChanged={() => {
+            setPasswordChanged(true);
+            closeDialog();
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog === "sessions" && (
+        <ConfirmDialog
+          title="Log out everywhere?"
+          confirmLabel="Log out everywhere"
+          busyLabel="Logging out..."
+          onConfirm={endAllSessions}
+          onClose={closeDialog}
+        >
+          <p>Every device, including this one, will have to log in again. Your files aren&apos;t touched.</p>
+        </ConfirmDialog>
+      )}
+      {dialog === "delete" && <DeleteAccountDialog onDeleted={leaveForGood} onClose={closeDialog} />}
     </>
   );
 }

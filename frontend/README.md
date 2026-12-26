@@ -10,7 +10,7 @@ VaultShare web interface.
 
 - `main.jsx`, `App.jsx`: entry point and routes
 - `crypto.js`: all the cryptography (key derivation, key pairs, recovery key, files, names, group keys)
-- `account.js`: sign-up, login and account recovery, built on `crypto.js`
+- `account.js`: sign-up, login, account recovery, password change and account deletion, built on `crypto.js`
 - `vault.js`, `groups.js`, `activity.js`: files and folders, groups, and activity, built on `api.js` and `crypto.js`
 - `api.js`: client for the backend API (token, errors, automatic logout on `401`)
 - `auth/`: the session, kept **in memory only** (never in `localStorage`)

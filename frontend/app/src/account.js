@@ -45,6 +45,8 @@ export async function logIn({ email, password }) {
     privateKey: await c.openPrivateKey(res.encryptedPrivateKey, personalKey),
     publicKey: await c.importPublicKey(res.publicKey),
     publicKeyText: res.publicKey,
+    keySalt: res.keySalt,
+    encryptedPrivateKey: res.encryptedPrivateKey,
   };
 }
 
@@ -83,6 +85,46 @@ export async function recoverAccount({ email, recoveryKey, newPassword }) {
 export async function changeName(name) {
   const result = await api("/auth/me", { method: "PATCH", json: { name } });
   return result.name;
+}
+
+export async function changePassword(session, { currentPassword, newPassword }) {
+  const { email } = session.user;
+  const currentMasterKey = await c.deriveMasterKey(currentPassword, email);
+  const currentPersonalKey = await c.derivePersonalKey(currentMasterKey, session.keySalt);
+  let privateKey;
+  try {
+    privateKey = await c.openPrivateKey(session.encryptedPrivateKey, currentPersonalKey, { extractable: true });
+  } catch {
+    throw new Error("Wrong current password.");
+  }
+
+  const masterKey = await c.deriveMasterKey(newPassword, email);
+  const keySalt = c.newKeySalt();
+  const encryptedPrivateKey = await c.sealPrivateKey(privateKey, await c.derivePersonalKey(masterKey, keySalt));
+  const { token } = await api("/auth/password", {
+    method: "POST",
+    json: {
+      currentLoginKey: await c.deriveLoginKey(currentMasterKey),
+      newLoginKey: await c.deriveLoginKey(masterKey),
+      newKeySalt: keySalt,
+      newEncryptedPrivateKey: encryptedPrivateKey,
+    },
+  });
+  return { token, keySalt, encryptedPrivateKey };
+}
+
+export function logOutEverywhere() {
+  return api("/auth/logout-all", { method: "POST" });
+}
+
+export async function deleteAccount(session, password) {
+  const masterKey = await c.deriveMasterKey(password, session.user.email);
+  await api("/auth/me", { method: "DELETE", json: { loginKey: await c.deriveLoginKey(masterKey) } });
+}
+
+export function accountErrorMessage(err) {
+  if (err.status === 403 || err.status === 409) return `${err.message}.`;
+  return loginErrorMessage(err, "Your session has ended. Log in again.");
 }
 
 export function loginErrorMessage(err, wrongCredentials = "Wrong email or password.") {

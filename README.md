@@ -40,9 +40,15 @@ VaultShare is a web application for storing personal files and sharing them with
 - "Groups": the events of all the user's groups in one list, or of one chosen group
 - "Security": the account's own log (logins, failed attempts, password changes and resets), with the browser and system used but never the IP address, kept for 90 days
 
+### Settings
+
+- Display name and a detailed view of the storage
+- Password change: the private key is encrypted again in the browser with the new password, no file is touched, and every other device is logged out
+- "Log out everywhere": ends every session, on every device
+- Account deletion, confirmed with the password, after transferring or deleting the groups the user owns
+
 ### Planned
 
-- Settings: password change, "log out everywhere" and account deletion (the API is ready)
 - Favorites
 
 ### Future work
@@ -132,7 +138,7 @@ vaultshare/
 - [x] React frontend: vault (folders, encrypted upload and download, preview, search, zip download)
 - [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
 - [x] React frontend: group activity, Activity page, "Save to my vault"
-- [ ] React frontend: settings (password change, logout everywhere, account deletion)
+- [x] React frontend: settings (password change, logout everywhere, account deletion)
 - [ ] Production setup: Express serving the built frontend, security headers
 - [ ] Final report and security documentation
 - [ ] Future work: expiry reminders, public share links, folders in groups

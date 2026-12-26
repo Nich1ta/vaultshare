@@ -25,8 +25,9 @@ describe("Account deletion", () => {
 
   after(() => server?.stop());
 
-  it("refuses a wrong password (401)", async () => {
-    h.expectStatus(await deleteAccount("wrong"), 401);
+  it("refuses a wrong password (403), without ending the session", async () => {
+    h.expectStatus(await deleteAccount("wrong"), 403);
+    h.expectStatus(await api.get("/auth/me", { token: leaving.token }), 200);
   });
 
   it("refuses while the user still owns a group, and says which ones (409)", async () => {

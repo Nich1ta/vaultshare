@@ -131,12 +131,13 @@ describe("Auth", () => {
       phone = await h.login(api, user.email, user.loginKey);
     });
 
-    it("refuses the change if the current password is wrong (401)", async () => {
+    it("refuses the change if the current password is wrong (403), without ending the session", async () => {
       const res = await api.post("/auth/password", {
         token: laptop,
         json: { currentLoginKey: "wrong", newLoginKey: "new", newKeySalt: "s2", newEncryptedPrivateKey: "e2" },
       });
-      h.expectStatus(res, 401);
+      h.expectStatus(res, 403);
+      h.expectStatus(await api.get("/auth/me", { token: laptop }), 200);
     });
 
     it("changes the password and returns a new token", async () => {
