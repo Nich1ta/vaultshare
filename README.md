@@ -49,11 +49,11 @@ VaultShare is a web application for storing personal files and sharing them with
 
 ### Planned
 
-- Favorites
+- Favorites: mark files with a star and find them on one page
+- Optional expiry dates on documents, with reminders inside the app
 
 ### Future work
 
-- Optional expiry dates on documents, with reminders
 - Time-limited links to a single file, for people without an account
 - Folders inside groups (groups are organized with tags for now, which keeps key rotation simple)
 - Comparing public-key fingerprints, so users don't have to trust the server to hand out the right keys
@@ -139,9 +139,11 @@ vaultshare/
 - [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
 - [x] React frontend: group activity, Activity page, "Save to my vault"
 - [x] React frontend: settings (password change, logout everywhere, account deletion)
+- [ ] Favorites
+- [ ] Expiring documents: expiry dates and reminders
 - [ ] Production setup: Express serving the built frontend, security headers
 - [ ] Final report and security documentation
-- [ ] Future work: expiry reminders, public share links, folders in groups
+- [ ] Future work: public share links, folders in groups
 
 ## Running locally
 
