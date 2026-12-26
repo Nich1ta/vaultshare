@@ -39,7 +39,7 @@ export default function Invitations() {
   }
 
   return (
-    <div className="vault">
+    <div className="vault page-narrow">
       <div className="toolbar">
         <h2 className="breadcrumb">Invitations</h2>
       </div>

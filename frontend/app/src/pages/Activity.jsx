@@ -177,7 +177,7 @@ export default function Activity() {
   const tab = searchParams.get("tab") === "security" ? "security" : "groups";
 
   return (
-    <div className="vault">
+    <div className="vault page-narrow">
       <div className="toolbar">
         <h2 className="breadcrumb">Activity</h2>
       </div>

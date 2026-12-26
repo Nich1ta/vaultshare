@@ -107,72 +107,78 @@ export default function Settings() {
   }
 
   return (
-    <>
+    <div className="settings-page">
       <h2>Settings</h2>
 
-      <section className="settings-card">
-        <h3 className="section-label">Account</h3>
-        <dl className="details">
-          <dt>Name</dt>
-          <NameField />
-          <dt>Email</dt>
-          <dd>{session.user.email}</dd>
-          {profile && (
-            <>
-              <dt>Member since</dt>
-              <dd>{formatFullDate(profile.createdAt)}</dd>
-            </>
-          )}
-        </dl>
-      </section>
+      <div className="settings-columns">
+        <div>
+          <section className="settings-card">
+            <h3 className="section-label">Account</h3>
+            <dl className="details">
+              <dt>Name</dt>
+              <NameField />
+              <dt>Email</dt>
+              <dd>{session.user.email}</dd>
+              {profile && (
+                <>
+                  <dt>Member since</dt>
+                  <dd>{formatFullDate(profile.createdAt)}</dd>
+                </>
+              )}
+            </dl>
+          </section>
 
-      <section className="settings-card">
-        <h3 className="section-label">Storage</h3>
-        <StorageMeter profile={profile} detailed />
-      </section>
+          <section className="settings-card">
+            <h3 className="section-label">Storage</h3>
+            <StorageMeter profile={profile} detailed />
+          </section>
+        </div>
 
-      <section className="settings-card">
-        <h3 className="section-label">Security</h3>
-        <div className="setting-row">
-          <div>
-            <p>Password</p>
-            <p className="hint">It also protects your encryption keys. Changing it logs out your other devices.</p>
-            {passwordChanged && (
-              <p className="saved" role="status">
-                Password changed. Your other devices were logged out.
-              </p>
-            )}
-          </div>
-          <button
-            className="secondary"
-            onClick={() => {
-              setPasswordChanged(false);
-              setDialog("password");
-            }}
-          >
-            Change password
-          </button>
-        </div>
-        <div className="setting-row">
-          <div>
-            <p>Log out everywhere</p>
-            <p className="hint">Ends every session, including this one. Useful if you left a device logged in.</p>
-          </div>
-          <button className="secondary" onClick={() => setDialog("sessions")}>
-            Log out everywhere
-          </button>
-        </div>
-      </section>
+        <div>
+          <section className="settings-card">
+            <h3 className="section-label">Security</h3>
+            <div className="setting-row">
+              <div>
+                <p>Password</p>
+                <p className="hint">It also protects your encryption keys. Changing it logs out your other devices.</p>
+                {passwordChanged && (
+                  <p className="saved" role="status">
+                    Password changed. Your other devices were logged out.
+                  </p>
+                )}
+              </div>
+              <button
+                className="secondary"
+                onClick={() => {
+                  setPasswordChanged(false);
+                  setDialog("password");
+                }}
+              >
+                Change password
+              </button>
+            </div>
+            <div className="setting-row">
+              <div>
+                <p>Log out everywhere</p>
+                <p className="hint">Ends every session, including this one. Useful if you left a device logged in.</p>
+              </div>
+              <button className="secondary" onClick={() => setDialog("sessions")}>
+                Log out everywhere
+              </button>
+            </div>
+          </section>
 
-      <section className="settings-card">
-        <h3 className="section-label">Delete account</h3>
-        <div className="setting-row">
-          <p className="hint">Deletes your account and every file you uploaded, forever.</p>
-          <button className="danger" onClick={() => setDialog("delete")}>
-            Delete account
-          </button>
+          <section className="settings-card">
+            <h3 className="section-label">Delete account</h3>
+            <div className="setting-row">
+              <p className="hint">Deletes your account and every file you uploaded, forever.</p>
+              <button className="danger" onClick={() => setDialog("delete")}>
+                Delete account
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       {dialog === "password" && (
         <ChangePasswordDialog
@@ -195,6 +201,6 @@ export default function Settings() {
         </ConfirmDialog>
       )}
       {dialog === "delete" && <DeleteAccountDialog onDeleted={leaveForGood} onClose={closeDialog} />}
-    </>
+    </div>
   );
 }
