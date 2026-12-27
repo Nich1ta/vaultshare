@@ -69,6 +69,7 @@ and their files (`ON DELETE CASCADE`, plus the files' bytes on disk).
   "ownerId": "u_8f3a2c",
   "encryptedName": "pL7wQ2nR...",
   "encryptedTags": "Wm9kQ1xr...",
+  "encryptedExpiry": "Rk7sT4bY...",
   "mimeType": "application/pdf",
   "size": 3145728,
   "iv": "9fK2mQ7xR1sL",
@@ -85,6 +86,7 @@ and their files (`ON DELETE CASCADE`, plus the files' bytes on disk).
 | `groupId`       | Group the file belongs to, or `null` for personal files. A file is in a folder **or** a group           |
 | `ownerId`       | Who uploaded the file, and whose quota it uses                                                          |
 | `encryptedTags` | The tags as an encrypted JSON array, or `null`. Filtering by tag happens in the browser                 |
+| `encryptedExpiry` | The expiry date (`YYYY-MM-DD`) encrypted with the file's key, or `null`. In a group, every member sees it |
 | `size`          | Size of the encrypted file in bytes                                                                     |
 | `iv`            | Random value used by AES-GCM, different for every file                                                  |
 | `encryptedKey`  | The file's AES key, encrypted with the owner's key (personal files) or with the group key (group files) |
@@ -92,6 +94,10 @@ and their files (`ON DELETE CASCADE`, plus the files' bytes on disk).
 | `favorite`      | `true` if the user making the request starred the file. Not a column: it comes from the table below     |
 
 The encrypted bytes are stored on disk as `backend/uploads/<id>`, never under the original name.
+
+The server can see **whether** a file has an expiry date, but not which date it is. For this reason reminders
+appear only inside the app, and can't be sent by email. An expired file is only marked as expired in the
+browser: the server never deletes it.
 
 ## Favorite
 

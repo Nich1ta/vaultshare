@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS files (
     group_id VARCHAR(20) NULL,
     encrypted_name TEXT NOT NULL,
     encrypted_tags TEXT NULL,
+    encrypted_expiry VARCHAR(255) NULL,
     mime_type VARCHAR(100) NOT NULL,
     size BIGINT NOT NULL,
     iv VARCHAR(64) NOT NULL,

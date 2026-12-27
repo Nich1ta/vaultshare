@@ -1,8 +1,8 @@
 /*
  * Personal vault operations, built on the API client and the crypto module.
  * Folder names are sealed with the user's public key. Every file has its own
- * AES key, wrapped with the public key, and its name and tags are encrypted
- * with that file key. Decryption happens here, in the browser; the server
+ * AES key, wrapped with the public key, and its name, tags and expiry date are
+ * encrypted with that file key. Decryption happens here, in the browser; the server
  * only ever receives and returns encrypted data.
  */
 import { zipSync } from "fflate";
@@ -26,6 +26,18 @@ function openFile(session, file) {
   return openFileWithKey(session.privateKey, file);
 }
 
+function isDate(text) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+async function openExpiry(encryptedExpiry, fileKey) {
+  if (!encryptedExpiry) return null;
+  const expiry = await c.decryptText(encryptedExpiry, fileKey);
+  return isDate(expiry) ? expiry : null;
+}
+
 export async function openFileWithKey(unwrappingKey, file) {
   try {
     const fileKey = await c.unwrapSymmetricKey(file.encryptedKey, unwrappingKey);
@@ -34,9 +46,10 @@ export async function openFileWithKey(unwrappingKey, file) {
       fileKey,
       name: await c.decryptText(file.encryptedName, fileKey),
       tags: await c.decryptTags(file.encryptedTags, fileKey),
+      expiry: await openExpiry(file.encryptedExpiry, fileKey),
     };
   } catch {
-    return { ...file, name: "Unreadable file", tags: [], unreadable: true };
+    return { ...file, name: "Unreadable file", tags: [], expiry: null, unreadable: true };
   }
 }
 
@@ -135,11 +148,11 @@ export function uniqueName(name, takenNames) {
   return `${base} (${copy})${extension}`;
 }
 
-export function uploadFile(session, file, folderId, name = file.name, tags = []) {
-  return uploadEncrypted(session.publicKey, file, name, folderId ? { folderId } : {}, tags);
+export function uploadFile(session, file, folderId, name = file.name, labels = {}) {
+  return uploadEncrypted(session.publicKey, file, name, folderId ? { folderId } : {}, labels);
 }
 
-export async function uploadEncrypted(wrappingKey, file, name, placement, tags = []) {
+export async function uploadEncrypted(wrappingKey, file, name, placement, { tags = [], expiry = null } = {}) {
   if (file.size + 16 > MAX_FILE_SIZE) throw new Error(`${name} is bigger than 100 MB`);
 
   const data = new Uint8Array(await file.arrayBuffer());
@@ -151,6 +164,7 @@ export async function uploadEncrypted(wrappingKey, file, name, placement, tags =
     sha256,
     encryptedKey: await c.wrapSymmetricKey(fileKey, wrappingKey),
     ...(tags.length > 0 && { encryptedTags: await c.encryptTags(tags, fileKey) }),
+    ...(expiry && { encryptedExpiry: await c.encryptText(expiry, fileKey) }),
     ...placement,
   };
 
@@ -158,7 +172,7 @@ export async function uploadEncrypted(wrappingKey, file, name, placement, tags =
   form.append("metadata", JSON.stringify(metadata));
   form.append("file", new Blob([ciphertext]), "encrypted");
   const created = await api("/files", { method: "POST", form });
-  return { ...created, fileKey, name, tags };
+  return { ...created, fileKey, name, tags, expiry };
 }
 
 export async function renameFile(file, name) {

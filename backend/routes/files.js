@@ -23,7 +23,8 @@ function isString(value, max) {
 
 const FILE_COLUMNS = `f.id, f.folder_id AS folderId, f.group_id AS groupId,
   f.owner_id AS ownerId, f.encrypted_name AS encryptedName,
-  f.encrypted_tags AS encryptedTags, f.mime_type AS mimeType,
+  f.encrypted_tags AS encryptedTags, f.encrypted_expiry AS encryptedExpiry,
+  f.mime_type AS mimeType,
   f.size, f.iv, f.encrypted_key AS encryptedKey, f.sha256, f.created_at AS createdAt,
   v.file_id IS NOT NULL AS favorite`;
 
@@ -76,6 +77,7 @@ router.post("/", upload.single("file"), async (req, res) => {
   const {
     encryptedName,
     encryptedTags = null,
+    encryptedExpiry = null,
     folderId = null,
     groupId = null,
     keyVersion = null,
@@ -91,6 +93,7 @@ router.post("/", upload.single("file"), async (req, res) => {
     !isString(encryptedKey, 4096) ||
     !/^[0-9a-f]{64}$/.test(sha256) ||
     (encryptedTags !== null && !isString(encryptedTags, 4096)) ||
+    (encryptedExpiry !== null && !isString(encryptedExpiry, 255)) ||
     (folderId !== null && typeof folderId !== "string") ||
     (groupId !== null && typeof groupId !== "string") ||
     (groupId !== null && !Number.isInteger(keyVersion))
@@ -163,8 +166,8 @@ router.post("/", upload.single("file"), async (req, res) => {
     }
 
     await conn.query(
-      `INSERT INTO files (id, owner_id, folder_id, group_id, encrypted_name, encrypted_tags, mime_type, size, iv, encrypted_key, sha256)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO files (id, owner_id, folder_id, group_id, encrypted_name, encrypted_tags, encrypted_expiry, mime_type, size, iv, encrypted_key, sha256)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         req.userId,
@@ -172,6 +175,7 @@ router.post("/", upload.single("file"), async (req, res) => {
         groupId,
         encryptedName,
         encryptedTags,
+        encryptedExpiry,
         mimeType,
         size,
         iv,
@@ -200,6 +204,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       ownerId: req.userId,
       encryptedName,
       encryptedTags,
+      encryptedExpiry,
       mimeType,
       size,
       iv,
@@ -286,6 +291,26 @@ router.get("/favorites", async (req, res) => {
   }
 });
 
+router.get("/expiring", async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT ${FILE_COLUMNS}
+       FROM files f
+       ${MY_FAVORITE}
+       LEFT JOIN group_members m
+         ON m.group_id = f.group_id AND m.user_id = ? AND m.status = 'active'
+       WHERE f.encrypted_expiry IS NOT NULL
+         AND ((f.group_id IS NULL AND f.owner_id = ?) OR m.user_id IS NOT NULL)
+       ORDER BY f.created_at`,
+      [req.userId, req.userId, req.userId],
+    );
+    res.json(rows.map(toFile));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   try {
     const found = await findAccessibleFile(req.params.id, req.userId);
@@ -329,6 +354,13 @@ router.patch("/:id", async (req, res) => {
     }
     changes.push("encrypted_tags = ?");
     values.push(body.encryptedTags);
+  }
+  if ("encryptedExpiry" in body) {
+    if (body.encryptedExpiry !== null && !isString(body.encryptedExpiry, 255)) {
+      return res.status(400).json({ error: "Invalid encryptedExpiry" });
+    }
+    changes.push("encrypted_expiry = ?");
+    values.push(body.encryptedExpiry);
   }
   const moving = "folderId" in body;
   if (moving) {

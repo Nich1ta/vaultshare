@@ -19,7 +19,7 @@ and the qualities it must have (non-functional requirements).
 - FR6. The user can create folders and move files between them.
 - FR7. The user can add tags to files and search files by name, tag and date.
 - FR8. The user can delete files and folders.
-- FR9. The user can set an optional expiry date on a document and receive a reminder before it expires.
+- FR9. The user can set an optional expiry date on a document and see a reminder in the app before it expires.
 - FR18. The user can mark files as favorites and see them together on one page.
 - FR10. The user can see how much storage they are using out of their limit.
 
@@ -63,5 +63,5 @@ and the qualities it must have (non-functional requirements).
 - **Core (required for the exam):** FR1–FR15, FR17, FR18, NFR1–NFR12
 - **Future work (not planned for the exam):** FR16 (public share links)
 
-FR5 (preview) and FR7 (search by name, tag and date) run in the browser, because names and tags
-are encrypted and the server can't read them.
+FR5 (preview), FR7 (search by name, tag and date) and FR9 (expiry reminders) run in the browser, because
+names, tags and expiry dates are encrypted and the server can't read them.

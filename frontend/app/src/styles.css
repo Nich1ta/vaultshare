@@ -557,6 +557,40 @@ button.link:hover {
   }
 }
 
+.expiry-label {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card .expiry-label {
+  margin-top: 6px;
+}
+
+.expiry-label.soon {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.expiry-label.expired {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.nav-badge.warning {
+  background: #b45309;
+}
+
+.dialog-actions .dialog-extra {
+  margin-right: auto;
+}
+
 .star-button {
   display: flex;
   margin: 0;

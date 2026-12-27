@@ -9,7 +9,7 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 - `db/schema.sql`: database tables
 - `routes/auth.js`: register, login, current user, account recovery
 - `routes/folders.js`: folders (create, list, rename, recursive delete)
-- `routes/files.js`: encrypted file upload, list, download, move/rename/tags, delete, favorites
+- `routes/files.js`: encrypted file upload, list, download, move/rename/tags/expiry date, delete, favorites
 - `routes/groups.js`: groups, members, invites, key rotation, activity
 - `routes/invites.js`: accepting an invite
 - `routes/activity.js`: events of all my groups, account security log

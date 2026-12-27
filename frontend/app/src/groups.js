@@ -46,7 +46,10 @@ export function uploadGroupFile(group, file, name) {
 export async function copyToGroup(group, file, name) {
   const plaintext = await downloadFile(file);
   const copy = new File([plaintext], name, { type: file.mimeType });
-  return uploadEncrypted(group.groupKey, copy, name, { groupId: group.id, keyVersion: group.keyVersion }, file.tags);
+  return uploadEncrypted(group.groupKey, copy, name, { groupId: group.id, keyVersion: group.keyVersion }, {
+    tags: file.tags,
+    expiry: file.expiry,
+  });
 }
 
 export async function saveToVault(session, file, folderId) {
@@ -54,7 +57,7 @@ export async function saveToVault(session, file, folderId) {
   const neighbours = await listFiles(session, folderId);
   const name = uniqueName(file.name, new Set(neighbours.map((other) => other.name)));
   const copy = new File([plaintext], name, { type: file.mimeType });
-  return uploadFile(session, copy, folderId, name, file.tags);
+  return uploadFile(session, copy, folderId, name, { tags: file.tags, expiry: file.expiry });
 }
 
 export async function renameGroup(group, name) {

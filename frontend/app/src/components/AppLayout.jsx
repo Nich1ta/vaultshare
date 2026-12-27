@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import { countReminders } from "../expiry.js";
 import { createGroup, listGroups, listMyInvitations } from "../groups.js";
 import ClippedText from "./ClippedText.jsx";
 import Dialog from "./Dialog.jsx";
@@ -20,15 +21,6 @@ import {
   StarIcon,
 } from "./Icons.jsx";
 
-function ComingSoon({ icon, children }) {
-  return (
-    <a href="#" title="Coming soon" onClick={(event) => event.preventDefault()}>
-      {icon}
-      <span className="nav-label">{children}</span>
-    </a>
-  );
-}
-
 export default function AppLayout() {
   const { session, profile, refreshProfile, signOut } = useAuth();
   const navigate = useNavigate();
@@ -38,6 +30,7 @@ export default function AppLayout() {
   const query = onVault ? searchParams.get("q") || "" : "";
   const [groups, setGroups] = useState(null);
   const [invitations, setInvitations] = useState([]);
+  const [reminders, setReminders] = useState(0);
   const [newGroup, setNewGroup] = useState(null);
   const [creating, setCreating] = useState(false);
   const [showEncryption, setShowEncryption] = useState(false);
@@ -67,6 +60,16 @@ export default function AppLayout() {
   useEffect(() => {
     refreshInvitations();
   }, [location.pathname, refreshInvitations]);
+
+  const refreshReminders = useCallback(() => {
+    countReminders(session)
+      .then(setReminders)
+      .catch(() => {});
+  }, [session]);
+
+  useEffect(() => {
+    refreshReminders();
+  }, [location.pathname, profile?.storageUsed, refreshReminders]);
 
   const refreshGroups = useCallback(() => {
     listGroups(session)
@@ -126,7 +129,15 @@ export default function AppLayout() {
             <StarIcon />
             <span className="nav-label">Favorites</span>
           </NavLink>
-          <ComingSoon icon={<ClockIcon />}>Expiring documents</ComingSoon>
+          <NavLink to="/expiring">
+            <ClockIcon />
+            <span className="nav-label">Expiring</span>
+            {reminders > 0 && (
+              <span className="nav-badge warning" title="Expired, or expiring in the next 30 days">
+                {reminders}
+              </span>
+            )}
+          </NavLink>
           <NavLink to="/activity">
             <ActivityIcon />
             <span className="nav-label">Activity</span>
@@ -226,7 +237,7 @@ export default function AppLayout() {
         </header>
 
         <main>
-          <Outlet context={{ setGroups, refreshGroups, invitations, refreshInvitations }} />
+          <Outlet context={{ setGroups, refreshGroups, invitations, refreshInvitations, refreshReminders }} />
         </main>
       </div>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Dialog from "./Dialog.jsx";
+import { formatExpiry } from "../expiry.js";
 import { listGroupFiles, listGroups } from "../groups.js";
 import { canPreview, downloadWithSample, formatSize, loadVaultIndex } from "../vault.js";
 
@@ -127,6 +128,13 @@ export default function EncryptionPanel({ session, onClose }) {
                   <td>{file.tags.map((tag) => `#${tag}`).join(" ")}</td>
                 </tr>
               )}
+              {file.expiry && (
+                <tr>
+                  <th scope="row">Expiry date</th>
+                  <td className="scrambled">{shorten(file.encryptedExpiry)}</td>
+                  <td>{formatExpiry(file.expiry)}</td>
+                </tr>
+              )}
               <tr>
                 <th scope="row">Contents</th>
                 <td className="scrambled">{contents?.sample || "Encrypted data"}</td>
@@ -146,7 +154,7 @@ export default function EncryptionPanel({ session, onClose }) {
 
       <p className="hint">
         The server does know some things: your name and email, who is in each group, and each file&apos;s size, type and
-        upload date, and which files you marked with a star.
+        upload date, which files you marked with a star, and which have an expiry date (but not the date itself).
       </p>
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>

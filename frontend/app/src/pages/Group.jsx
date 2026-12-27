@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import Avatar from "../components/Avatar.jsx";
 import ClippedText from "../components/ClippedText.jsx";
+import ExpiryDialog from "../components/ExpiryDialog.jsx";
 import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import GroupActivity from "../components/GroupActivity.jsx";
@@ -15,6 +16,7 @@ import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
+import { setFileExpiry } from "../expiry.js";
 import {
   cancelInvite,
   changeRole,
@@ -70,7 +72,7 @@ function SuccessNotice({ onClose, children }) {
 export default function Group() {
   const { groupId } = useParams();
   const { session, refreshProfile } = useAuth();
-  const { setGroups } = useOutletContext();
+  const { setGroups, refreshReminders } = useOutletContext();
   const navigate = useNavigate();
   const [view, changeView] = useViewPreference();
   const [state, setState] = useState({ key: null, group: null, files: [], invites: [], error: "" });
@@ -304,6 +306,10 @@ export default function Group() {
       if (!file.unreadable) {
         actions.push({ label: "Rename", onClick: () => setDialog({ action: "rename-file", file }) });
         actions.push({ label: "Edit tags", onClick: () => setDialog({ action: "tags", file }) });
+        actions.push({
+          label: file.expiry ? "Change expiry date" : "Set expiry date",
+          onClick: () => setDialog({ action: "expiry", file }),
+        });
       }
       actions.push({ label: "Delete", danger: true, onClick: () => setDialog({ action: "delete-file", file }) });
     }
@@ -647,6 +653,18 @@ export default function Group() {
           onSave={async (tags) => {
             const updated = await setFileTags(dialog.file, tags);
             updateFiles((current) => current.map((file) => (file.id === updated.id ? updated : file)));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.action === "expiry" && (
+        <ExpiryDialog
+          file={dialog.file}
+          onSave={async (expiry) => {
+            const updated = await setFileExpiry(dialog.file, expiry);
+            updateFiles((current) => current.map((file) => (file.id === updated.id ? updated : file)));
+            refreshReminders();
           }}
           onClose={() => setDialog(null)}
         />

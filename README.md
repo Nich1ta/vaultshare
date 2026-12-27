@@ -19,6 +19,7 @@ VaultShare is a web application for storing personal files and sharing them with
 - Download a whole folder as a `.zip`, built and decrypted in the browser
 - Search by name and `#tag` across the whole vault (in the browser, since names and tags are encrypted)
 - Favorites: a star on any file, in the vault or in a group, visible only to the user, and a page that lists them all
+- Expiry dates on documents, encrypted like the tags: a page that groups them into expired, next 30 days and later, and a reminder count in the sidebar; expired files are only marked, never deleted
 - Grid and list views
 - Storage quota (10 GB per user), with personal and group usage shown separately
 - Account recovery with a recovery key, and changing the display name
@@ -48,10 +49,6 @@ VaultShare is a web application for storing personal files and sharing them with
 - "Log out everywhere": ends every session, on every device
 - Account deletion, confirmed with the password, after transferring or deleting the groups the user owns
 
-### Planned
-
-- Optional expiry dates on documents, with reminders inside the app
-
 ### Future work
 
 - Time-limited links to a single file, for people without an account
@@ -66,7 +63,7 @@ All encryption and decryption runs in the browser through the **Web Crypto API**
 
 | Mechanism | Used for |
 | --- | --- |
-| **AES-256-GCM** | Encrypting each file (and its name and tags) with its own random key; wrapping file keys, group keys and the private key |
+| **AES-256-GCM** | Encrypting each file (and its name, tags and expiry date) with its own random key; wrapping file keys, group keys and the private key |
 | **PBKDF2-SHA256** (600,000 iterations) | Stretching the password into a master key, so brute-forcing it is slow |
 | **HKDF-SHA256** | Splitting the master key into independent keys: the login credential sent to the server and the personal wrapping key that never leaves the browser |
 | **RSA-OAEP-3072** | Each user's key pair: sharing group keys with members and sealing personal file keys and folder names |
@@ -132,15 +129,15 @@ vaultshare/
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
 - [x] Backend: account security log
-- [x] Automated API tests (194 tests, see `backend/test/results.md`)
-- [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
+- [x] Automated API tests (208 tests, see `backend/test/results.md`)
+- [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests, plus 5 for expiry dates)
 - [x] React frontend: sign-up, login and account recovery
 - [x] React frontend: vault (folders, encrypted upload and download, preview, search, zip download)
 - [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
 - [x] React frontend: group activity, Activity page, "Save to my vault"
 - [x] React frontend: settings (password change, logout everywhere, account deletion)
 - [x] Favorites: private stars on personal and group files
-- [ ] Expiring documents: expiry dates and reminders
+- [x] Expiring documents: encrypted expiry dates and reminders in the app
 - [ ] Production setup: Express serving the built frontend, security headers
 - [ ] Final report and security documentation
 - [ ] Future work: public share links, folders in groups
@@ -167,7 +164,7 @@ npm install
 npm run dev                 # website on http://localhost:5173
 ```
 
-Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography).
+Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography and expiry dates).
 
 ## Related projects
 

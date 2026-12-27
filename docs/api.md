@@ -76,8 +76,9 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | POST   | `/files`             | Upload an encrypted file                                                  | FR4, FR14 |
 | GET    | `/files/:id`         | File metadata                                                             | FR5       |
 | GET    | `/files/:id/content` | Download the encrypted bytes                                              | FR5       |
-| PATCH  | `/files/:id`         | Move, rename, change tags `{ folderId?, encryptedName?, encryptedTags? }` | FR6, FR7  |
+| PATCH  | `/files/:id`         | Move, rename, change tags or expiry date `{ folderId?, encryptedName?, encryptedTags?, encryptedExpiry? }` | FR6, FR7, FR9 |
 | DELETE | `/files/:id`         | Delete a file                                                             | FR8       |
+| GET    | `/files/expiring`    | My files with an expiry date, personal and from groups                    | FR9       |
 | GET    | `/files/favorites`   | My favorite files, personal and from groups                               | FR18      |
 | PUT    | `/files/:id/favorite` | Add a file to my favorites                                               | FR18      |
 | DELETE | `/files/:id/favorite` | Remove a file from my favorites                                          | FR18      |
@@ -336,7 +337,7 @@ Request: `multipart/form-data` with
 - `file`: the encrypted file (max 100 MB)
 - `metadata`: JSON with
   - `encryptedName`, `mimeType`, `iv`, `encryptedKey`, `sha256` (required)
-  - `encryptedTags` (optional)
+  - `encryptedTags`, `encryptedExpiry` (optional)
   - `folderId` **or** `groupId` (optional, not both)
   - `keyVersion` (required with `groupId`: the version of the group key used)
 
@@ -371,13 +372,22 @@ After the download, the browser:
 Request: any combination of
 
 ```json
-{ "folderId": "fo_2b91e4", "encryptedName": "...", "encryptedTags": "..." }
+{ "folderId": "fo_2b91e4", "encryptedName": "...", "encryptedTags": "...", "encryptedExpiry": "..." }
 ```
 
-`folderId: null` moves the file to the top level, `encryptedTags: null` removes the tags.
+`folderId: null` moves the file to the top level, `encryptedTags: null` removes the tags,
+`encryptedExpiry: null` removes the expiry date.
 
 Errors: `400` nothing to update, or trying to move a group file into a folder,
 `403` not allowed, `404` file or folder not found (you can only move into your own folders).
+
+### GET /files/expiring
+
+Response `200 OK`: an array of File objects, every file with an expiry date that the user can open:
+personal files, and files of the groups where they are an `active` member.
+
+The dates are encrypted, so the server can't sort them or tell which ones are close: the browser
+decrypts them, sorts the files and counts the reminders.
 
 ### GET /files/favorites
 

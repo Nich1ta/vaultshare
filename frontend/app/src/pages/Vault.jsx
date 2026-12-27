@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import ClippedText from "../components/ClippedText.jsx";
 import Dialog from "../components/Dialog.jsx";
+import ExpiryDialog from "../components/ExpiryDialog.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import FolderPicker from "../components/FolderPicker.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
@@ -11,6 +12,7 @@ import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import { PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import { setFileExpiry } from "../expiry.js";
 import {
   canPreview,
   createFolder,
@@ -41,6 +43,7 @@ import {
 
 export default function Vault() {
   const { session, refreshProfile } = useAuth();
+  const { refreshReminders } = useOutletContext();
   const location = useLocation();
   const navigate = useNavigate();
   const path = location.state?.path ?? [];
@@ -403,6 +406,10 @@ export default function Vault() {
         label: "Edit tags",
         onClick: () => setDialog({ action: "tags", kind: "file", item: file, tags: [...file.tags], input: "", error: "" }),
       },
+      {
+        label: file.expiry ? "Change expiry date" : "Set expiry date",
+        onClick: () => setDialog({ action: "expiry", item: file }),
+      },
       deleteAction("file", file),
     ];
   }
@@ -719,6 +726,21 @@ export default function Vault() {
             </div>
           </form>
         </Dialog>
+      )}
+
+      {dialog?.action === "expiry" && (
+        <ExpiryDialog
+          file={dialog.item}
+          onSave={async (expiry) => {
+            const updated = await setFileExpiry(dialog.item, expiry);
+            setData((current) => ({
+              ...current,
+              files: current.files.map((other) => (other.id === updated.id ? updated : other)),
+            }));
+            refreshReminders();
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
 
       {dialog?.action === "delete" && (

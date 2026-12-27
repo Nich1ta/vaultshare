@@ -1,11 +1,12 @@
 /*
- * Shared pieces for showing files: the type badge, the tags, the star, the
- * grid/list toggle, and the file collection itself in grid or list view. Used
- * by the personal vault, the group pages and the favorites.
+ * Shared pieces for showing files: the type badge, the tags, the
+ * expiry label, the star, the grid/list toggle, and the file collection itself
+ * in grid or list view. Used by every page that lists files.
  */
 import FileName from "./FileName.jsx";
 import ItemMenu from "./ItemMenu.jsx";
 import { GridIcon, ListIcon, StarIcon } from "./Icons.jsx";
+import { expiryStatus, formatExpiry } from "../expiry.js";
 import { fileType, formatDate, formatFullDate, formatSize, pathLabel } from "../vault.js";
 
 export function TypeBadge({ file }) {
@@ -19,6 +20,16 @@ export function Tags({ tags }) {
       #{tag}
     </span>
   ));
+}
+
+function ExpiryLabel({ expiry }) {
+  if (!expiry) return null;
+  const { level, label } = expiryStatus(expiry);
+  return (
+    <span className={`expiry-label ${level}`} title={`Expiry date: ${formatExpiry(expiry)}`}>
+      {label}
+    </span>
+  );
 }
 
 function StarButton({ file, onToggle }) {
@@ -90,6 +101,7 @@ export function FileCollection({
               {showPath && <p className="card-path">in {file.location ?? pathLabel(file.path)}</p>}
               {showUploader && <p className="card-uploader">by {file.uploader}</p>}
               <Tags tags={file.tags} />
+              <ExpiryLabel expiry={file.expiry} />
             </button>
             <StarButton file={file} onToggle={onToggleFavorite} />
             <ItemMenu label={file.name} items={actionsFor(file)} />
@@ -126,6 +138,7 @@ export function FileCollection({
                 <TypeBadge file={file} />
                 <FileName className="row-name" name={file.name} />
                 <Tags tags={file.tags} />
+                <ExpiryLabel expiry={file.expiry} />
               </button>
             </td>
             {showPath && <td className="muted">{file.location ?? pathLabel(file.path)}</td>}
