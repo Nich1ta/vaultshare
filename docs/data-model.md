@@ -74,6 +74,7 @@ and their files (`ON DELETE CASCADE`, plus the files' bytes on disk).
   "iv": "9fK2mQ7xR1sL",
   "encryptedKey": "Zt8vN3qP...",
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "favorite": false,
   "createdAt": "2026-11-17T14:32:00Z"
 }
 ```
@@ -88,8 +89,28 @@ and their files (`ON DELETE CASCADE`, plus the files' bytes on disk).
 | `iv`            | Random value used by AES-GCM, different for every file                                                  |
 | `encryptedKey`  | The file's AES key, encrypted with the owner's key (personal files) or with the group key (group files) |
 | `sha256`        | Hash of the encrypted file, checked by the server on upload and by the browser on download              |
+| `favorite`      | `true` if the user making the request starred the file. Not a column: it comes from the table below     |
 
 The encrypted bytes are stored on disk as `backend/uploads/<id>`, never under the original name.
+
+## Favorite
+
+One row per star (table `favorites`, primary key `(userId, fileId)`).
+
+```json
+{
+  "userId": "u_8f3a2c",
+  "fileId": "fi_3j72d2",
+  "createdAt": "2026-12-27T14:05:00.123Z"
+}
+```
+
+A star belongs to one user, so the members of a group can each have their own favorites. It never gives
+access to a file: permissions are checked again on every request. Deleting the file or the account deletes
+its stars, and so does leaving the group for the stars on its files.
+
+The API never shows a star to other users, but it isn't encrypted: the server knows which files a user starred,
+not their names or contents.
 
 ## Group
 

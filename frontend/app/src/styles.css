@@ -6,6 +6,7 @@
   --primary-dark: #1d4ed8;
   --primary-light: #eef4ff;
   --text-muted: #666;
+  --star: #d97706;
   --border: #ccc;
   --background: #f2f4f7;
   --surface: white;
@@ -554,6 +555,51 @@ button.link:hover {
   .card .item-menu {
     opacity: 1;
   }
+}
+
+.star-button {
+  display: flex;
+  margin: 0;
+  padding: 5px;
+  background: none;
+  color: var(--text-muted);
+  border-radius: 6px;
+}
+
+.star-button:hover {
+  background: var(--background);
+  color: var(--star);
+}
+
+.star-button.starred {
+  color: var(--star);
+}
+
+.card .star-button {
+  position: absolute;
+  top: 8px;
+  right: 42px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.card .star-button.starred,
+.card:hover .star-button,
+.card:focus-within .star-button {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .card .star-button {
+    opacity: 1;
+  }
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .menu-button {

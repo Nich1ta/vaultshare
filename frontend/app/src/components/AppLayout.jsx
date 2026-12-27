@@ -122,7 +122,10 @@ export default function AppLayout() {
             <FilesIcon />
             <span className="nav-label">My files</span>
           </NavLink>
-          <ComingSoon icon={<StarIcon />}>Favorites</ComingSoon>
+          <NavLink to="/favorites">
+            <StarIcon />
+            <span className="nav-label">Favorites</span>
+          </NavLink>
           <ComingSoon icon={<ClockIcon />}>Expiring documents</ComingSoon>
           <NavLink to="/activity">
             <ActivityIcon />

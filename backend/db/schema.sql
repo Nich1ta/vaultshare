@@ -88,6 +88,15 @@ CREATE TABLE IF NOT EXISTS files (
     FOREIGN KEY (group_id) REFERENCES `groups` (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS favorites (
+    user_id VARCHAR(20) NOT NULL,
+    file_id VARCHAR(20) NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (user_id, file_id),
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (file_id) REFERENCES files (id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS activity (
     id VARCHAR(20) PRIMARY KEY,
     group_id VARCHAR(20) NOT NULL,

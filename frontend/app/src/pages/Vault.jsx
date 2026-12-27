@@ -6,6 +6,8 @@ import Dialog from "../components/Dialog.jsx";
 import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
 import FolderPicker from "../components/FolderPicker.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
+import useFavoriteToggle from "../components/useFavoriteToggle.js";
+import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import { PlusIcon, UploadIcon } from "../components/Icons.jsx";
@@ -14,7 +16,6 @@ import {
   createFolder,
   deleteFile,
   deleteFolder,
-  downloadFile,
   downloadFolderAsZip,
   formatDate,
   formatFullDate,
@@ -34,7 +35,6 @@ import {
   safeFileName,
   saveBlob,
   setFileTags,
-  showInTab,
   uniqueName,
   uploadFile,
 } from "../vault.js";
@@ -54,6 +54,8 @@ export default function Vault() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   useLeaveWarning(Boolean(status));
+  const { handleOpen, handleDownload } = useFileOpener(setStatus, setActionError);
+  const toggleFavorite = useFavoriteToggle(changeFavorite, setActionError);
   const dragDepth = useRef(0);
   const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
@@ -93,6 +95,15 @@ export default function Vault() {
       cancelled = true;
     };
   }, [session, searching]);
+
+  function changeFavorite(file, favorite) {
+    const change = (current) => ({
+      ...current,
+      files: current.files.map((other) => (other.id === file.id ? { ...other, favorite } : other)),
+    });
+    setData(change);
+    setIndex(change);
+  }
 
   function goTo(newPath) {
     setNewFolderName(null);
@@ -199,39 +210,6 @@ export default function Vault() {
     uploadFiles(dropped);
     if (skipped > 0) {
       setActionError("Folders can't be dropped: open them and drop the files inside instead.");
-    }
-  }
-
-  async function handleOpen(file) {
-    if (!canPreview(file)) return handleDownload(file);
-    const tab = window.open("", "_blank");
-    if (!tab) {
-      setActionError("The browser blocked the new tab. Allow pop-ups for this site, or use Download.");
-      return;
-    }
-    tab.opener = null;
-    tab.document.title = "Decrypting...";
-    setActionError("");
-    setStatus(`Downloading and decrypting ${file.name}...`);
-    try {
-      showInTab(await downloadFile(file), file, tab);
-    } catch (err) {
-      tab.close();
-      setActionError(err.message);
-    } finally {
-      setStatus("");
-    }
-  }
-
-  async function handleDownload(file) {
-    setActionError("");
-    setStatus(`Downloading and decrypting ${file.name}...`);
-    try {
-      saveBlob(await downloadFile(file), file.name);
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setStatus("");
     }
   }
 
@@ -500,6 +478,7 @@ export default function Vault() {
                   view={view}
                   status={status}
                   onOpen={handleOpen}
+                  onToggleFavorite={toggleFavorite}
                   actionsFor={searchFileActions}
                   titleFor={openTitle}
                   showPath
@@ -619,6 +598,7 @@ export default function Vault() {
                 view={view}
                 status={status}
                 onOpen={handleOpen}
+                onToggleFavorite={toggleFavorite}
                 actionsFor={fileActions}
                 titleFor={openTitle}
               />

@@ -146,7 +146,7 @@ export default function EncryptionPanel({ session, onClose }) {
 
       <p className="hint">
         The server does know some things: your name and email, who is in each group, and each file&apos;s size, type and
-        upload date.
+        upload date, and which files you marked with a star.
       </p>
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>

@@ -395,6 +395,11 @@ router.delete("/:id/members/:userId", async (req, res) => {
       "DELETE FROM group_members WHERE group_id = ? AND user_id = ?",
       [groupId, userId],
     );
+    await pool.query(
+      `DELETE v FROM favorites v JOIN files f ON f.id = v.file_id
+       WHERE v.user_id = ? AND f.group_id = ?`,
+      [userId, groupId],
+    );
 
     if (target.status === "active") {
       await pool.query(

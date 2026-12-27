@@ -24,17 +24,25 @@ function isString(value, max) {
 const FILE_COLUMNS = `f.id, f.folder_id AS folderId, f.group_id AS groupId,
   f.owner_id AS ownerId, f.encrypted_name AS encryptedName,
   f.encrypted_tags AS encryptedTags, f.mime_type AS mimeType,
-  f.size, f.iv, f.encrypted_key AS encryptedKey, f.sha256, f.created_at AS createdAt`;
+  f.size, f.iv, f.encrypted_key AS encryptedKey, f.sha256, f.created_at AS createdAt,
+  v.file_id IS NOT NULL AS favorite`;
+
+const MY_FAVORITE = "LEFT JOIN favorites v ON v.file_id = f.id AND v.user_id = ?";
+
+function toFile({ myGroupRole, ...row }) {
+  return { ...row, favorite: Boolean(row.favorite) };
+}
 
 async function findAccessibleFile(fileId, userId, conn = pool) {
   const [rows] = await conn.query(
     `SELECT ${FILE_COLUMNS}, m.role AS myGroupRole
      FROM files f
+     ${MY_FAVORITE}
      LEFT JOIN group_members m
        ON m.group_id = f.group_id AND m.user_id = ? AND m.status = 'active'
      WHERE f.id = ?
        AND ((f.group_id IS NULL AND f.owner_id = ?) OR m.user_id IS NOT NULL)`,
-    [userId, fileId, userId],
+    [userId, userId, fileId, userId],
   );
   return rows[0] || null;
 }
@@ -197,6 +205,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       iv,
       encryptedKey,
       sha256,
+      favorite: false,
       createdAt: new Date().toISOString(),
     });
   } catch (err) {
@@ -229,10 +238,11 @@ router.get("/", async (req, res) => {
           .json({ error: "You don't have the group key yet" });
       }
       const [rows] = await pool.query(
-        `SELECT ${FILE_COLUMNS} FROM files f WHERE f.group_id = ? ORDER BY f.created_at`,
-        [groupId],
+        `SELECT ${FILE_COLUMNS} FROM files f ${MY_FAVORITE}
+         WHERE f.group_id = ? ORDER BY f.created_at`,
+        [req.userId, groupId],
       );
-      return res.json(rows);
+      return res.json(rows.map(toFile));
     }
 
     if (folderId) {
@@ -244,12 +254,32 @@ router.get("/", async (req, res) => {
         return res.status(404).json({ error: "Folder not found" });
     }
     const [rows] = await pool.query(
-      `SELECT ${FILE_COLUMNS} FROM files f
+      `SELECT ${FILE_COLUMNS} FROM files f ${MY_FAVORITE}
        WHERE f.owner_id = ? AND f.group_id IS NULL AND f.folder_id <=> ?
        ORDER BY f.created_at`,
-      [req.userId, folderId],
+      [req.userId, req.userId, folderId],
     );
-    res.json(rows);
+    res.json(rows.map(toFile));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/favorites", async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT ${FILE_COLUMNS}
+       FROM favorites v
+       JOIN files f ON f.id = v.file_id
+       LEFT JOIN group_members m
+         ON m.group_id = f.group_id AND m.user_id = v.user_id AND m.status = 'active'
+       WHERE v.user_id = ?
+         AND ((f.group_id IS NULL AND f.owner_id = v.user_id) OR m.user_id IS NOT NULL)
+       ORDER BY v.created_at DESC`,
+      [req.userId],
+    );
+    res.json(rows.map(toFile));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
@@ -260,8 +290,7 @@ router.get("/:id", async (req, res) => {
   try {
     const found = await findAccessibleFile(req.params.id, req.userId);
     if (!found) return res.status(404).json({ error: "File not found" });
-    const { myGroupRole, ...file } = found;
-    res.json(file);
+    res.json(toFile(found));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });
@@ -341,11 +370,43 @@ router.patch("/:id", async (req, res) => {
       file.id,
     ]);
 
-    const { myGroupRole, ...updated } = await findAccessibleFile(
-      file.id,
-      req.userId,
+    res.json(toFile(await findAccessibleFile(file.id, req.userId)));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.put("/:id/favorite", async (req, res) => {
+  try {
+    const file = await findAccessibleFile(req.params.id, req.userId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+
+    await pool.query(
+      `INSERT INTO favorites (user_id, file_id) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE file_id = file_id`,
+      [req.userId, file.id],
     );
-    res.json(updated);
+    res.status(204).end();
+  } catch (err) {
+    if (err.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(404).json({ error: "File not found" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.delete("/:id/favorite", async (req, res) => {
+  try {
+    const file = await findAccessibleFile(req.params.id, req.userId);
+    if (!file) return res.status(404).json({ error: "File not found" });
+
+    await pool.query(
+      "DELETE FROM favorites WHERE user_id = ? AND file_id = ?",
+      [req.userId, file.id],
+    );
+    res.status(204).end();
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

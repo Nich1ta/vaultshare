@@ -78,6 +78,9 @@ A normal logout happens in the browser: it deletes the token and the keys from m
 | GET    | `/files/:id/content` | Download the encrypted bytes                                              | FR5       |
 | PATCH  | `/files/:id`         | Move, rename, change tags `{ folderId?, encryptedName?, encryptedTags? }` | FR6, FR7  |
 | DELETE | `/files/:id`         | Delete a file                                                             | FR8       |
+| GET    | `/files/favorites`   | My favorite files, personal and from groups                               | FR18      |
+| PUT    | `/files/:id/favorite` | Add a file to my favorites                                               | FR18      |
+| DELETE | `/files/:id/favorite` | Remove a file from my favorites                                          | FR18      |
 
 ### Groups and invites
 
@@ -376,6 +379,21 @@ Request: any combination of
 Errors: `400` nothing to update, or trying to move a group file into a folder,
 `403` not allowed, `404` file or folder not found (you can only move into your own folders).
 
+### GET /files/favorites
+
+Response `200 OK`: an array of File objects, the latest star first. It includes personal files
+and files of the groups where the user is an `active` member.
+
+### PUT /files/:id/favorite, DELETE /files/:id/favorite
+
+Add or remove the user's star. No request body. Response `204`, also when the file already was
+(or wasn't) a favorite.
+
+Errors: `404` file not found or no access.
+
+Anyone who can open a file can star it, read-only members included. A star is private: the other
+members don't see it, and it isn't recorded in the group's activity.
+
 ### Who can modify or delete a file
 
 - Personal file: its owner.
@@ -528,6 +546,8 @@ Response `200 OK`: `{ "userId": "...", "role": "...", "status": "..." }`
 
 Removes a member, or lets you leave the group if `userId` is your own id
 (the owner can't leave: they delete the group instead). Response `204`.
+
+The stars they put on the group's files are deleted.
 
 If the removed member had the key, the group gets `needsRotation: true` and new uploads
 are blocked until the key is rotated.

@@ -1,11 +1,11 @@
 /*
- * Shared pieces for showing files: the type badge, the tags, the grid/list
- * toggle, and the file collection itself in grid or list view. Used by the
- * personal vault and by group pages.
+ * Shared pieces for showing files: the type badge, the tags, the star, the
+ * grid/list toggle, and the file collection itself in grid or list view. Used
+ * by the personal vault, the group pages and the favorites.
  */
 import FileName from "./FileName.jsx";
 import ItemMenu from "./ItemMenu.jsx";
-import { GridIcon, ListIcon } from "./Icons.jsx";
+import { GridIcon, ListIcon, StarIcon } from "./Icons.jsx";
 import { fileType, formatDate, formatFullDate, formatSize, pathLabel } from "../vault.js";
 
 export function TypeBadge({ file }) {
@@ -19,6 +19,20 @@ export function Tags({ tags }) {
       #{tag}
     </span>
   ));
+}
+
+function StarButton({ file, onToggle }) {
+  return (
+    <button
+      className={file.favorite ? "star-button starred" : "star-button"}
+      aria-pressed={file.favorite}
+      aria-label={`Favorite ${file.name}`}
+      title={file.favorite ? "Remove from favorites" : "Add to favorites"}
+      onClick={() => onToggle(file)}
+    >
+      <StarIcon size={16} filled={file.favorite} />
+    </button>
+  );
 }
 
 export function ViewToggle({ view, onChange }) {
@@ -46,7 +60,17 @@ export function ViewToggle({ view, onChange }) {
   );
 }
 
-export function FileCollection({ files, view, status, onOpen, actionsFor, titleFor, showPath, showUploader }) {
+export function FileCollection({
+  files,
+  view,
+  status,
+  onOpen,
+  onToggleFavorite,
+  actionsFor,
+  titleFor,
+  showPath,
+  showUploader,
+}) {
   if (view === "grid") {
     return (
       <div className="grid">
@@ -63,10 +87,11 @@ export function FileCollection({ files, view, status, onOpen, actionsFor, titleF
               <p className="card-meta" title={formatFullDate(file.createdAt)}>
                 {formatSize(file.size)} · {formatDate(file.createdAt)}
               </p>
-              {showPath && <p className="card-path">in {pathLabel(file.path)}</p>}
+              {showPath && <p className="card-path">in {file.location ?? pathLabel(file.path)}</p>}
               {showUploader && <p className="card-uploader">by {file.uploader}</p>}
               <Tags tags={file.tags} />
             </button>
+            <StarButton file={file} onToggle={onToggleFavorite} />
             <ItemMenu label={file.name} items={actionsFor(file)} />
           </div>
         ))}
@@ -103,14 +128,17 @@ export function FileCollection({ files, view, status, onOpen, actionsFor, titleF
                 <Tags tags={file.tags} />
               </button>
             </td>
-            {showPath && <td className="muted">{pathLabel(file.path)}</td>}
+            {showPath && <td className="muted">{file.location ?? pathLabel(file.path)}</td>}
             {showUploader && <td className="muted">{file.uploader}</td>}
             <td className="muted">{formatSize(file.size)}</td>
             <td className="muted" title={formatFullDate(file.createdAt)}>
               {formatDate(file.createdAt)}
             </td>
             <td className="actions-cell">
-              <ItemMenu label={file.name} items={actionsFor(file)} />
+              <div className="row-actions">
+                <StarButton file={file} onToggle={onToggleFavorite} />
+                <ItemMenu label={file.name} items={actionsFor(file)} />
+              </div>
             </td>
           </tr>
         ))}

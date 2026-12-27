@@ -10,6 +10,8 @@ import { CloseIcon, LockIcon, PlusIcon, UploadIcon } from "../components/Icons.j
 import InviteDialog from "../components/InviteDialog.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
 import SaveToVaultDialog from "../components/SaveToVaultDialog.jsx";
+import useFavoriteToggle from "../components/useFavoriteToggle.js";
+import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
@@ -34,12 +36,9 @@ import {
 import {
   canPreview,
   deleteFile,
-  downloadFile,
   formatFullDate,
   renameFile,
-  saveBlob,
   setFileTags,
-  showInTab,
   uniqueName,
 } from "../vault.js";
 
@@ -85,6 +84,12 @@ export default function Group() {
   const [activeTag, setActiveTag] = useState(null);
   const fileInput = useRef(null);
   useLeaveWarning(Boolean(status));
+  const { handleOpen, handleDownload } = useFileOpener(setStatus, setActionError);
+  const toggleFavorite = useFavoriteToggle(
+    (file, favorite) =>
+      updateFiles((current) => current.map((other) => (other.id === file.id ? { ...other, favorite } : other))),
+    setActionError,
+  );
 
   const loading = state.key !== groupId;
   const { group, files, invites } = state;
@@ -288,39 +293,6 @@ export default function Group() {
     }
   }
 
-  async function handleOpen(file) {
-    if (!canPreview(file)) return handleDownload(file);
-    const tab = window.open("", "_blank");
-    if (!tab) {
-      setActionError("The browser blocked the new tab. Allow pop-ups for this site, or use Download.");
-      return;
-    }
-    tab.opener = null;
-    tab.document.title = "Decrypting...";
-    setActionError("");
-    setStatus(`Downloading and decrypting ${file.name}...`);
-    try {
-      showInTab(await downloadFile(file), file, tab);
-    } catch (err) {
-      tab.close();
-      setActionError(err.message);
-    } finally {
-      setStatus("");
-    }
-  }
-
-  async function handleDownload(file) {
-    setActionError("");
-    setStatus(`Downloading and decrypting ${file.name}...`);
-    try {
-      saveBlob(await downloadFile(file), file.name);
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setStatus("");
-    }
-  }
-
   function fileActions(file) {
     const actions = [];
     if (!file.unreadable) {
@@ -470,6 +442,7 @@ export default function Group() {
                   view={view}
                   status={status}
                   onOpen={handleOpen}
+                  onToggleFavorite={toggleFavorite}
                   actionsFor={fileActions}
                   titleFor={(file) => (file.unreadable ? "This file can't be decrypted" : "")}
                   showUploader
