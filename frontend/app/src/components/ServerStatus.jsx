@@ -13,7 +13,7 @@ export default function ServerStatus() {
   if (online === null) return <p className="server-status">Checking the server…</p>;
   return (
     <p className={`server-status ${online ? "online" : ""}`}>
-      {online ? "● Server online" : "● Server offline: start the backend with npm run dev"}
+      {online ? "● Server online" : "● Server offline: start VaultShare again, then reload the page"}
     </p>
   );
 }

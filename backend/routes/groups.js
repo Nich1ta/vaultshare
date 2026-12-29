@@ -5,6 +5,7 @@ const requireAuth = require("../middleware/auth");
 const { signInvite } = require("../invite-signature");
 const { removeBlob } = require("../storage");
 const { logActivity } = require("../activity");
+const { SITE_URL } = require("../site");
 
 const INVITE_ROLES = ["admin", "member", "read-only"];
 
@@ -273,11 +274,10 @@ router.post("/:id/invites", async (req, res) => {
       email: normalizedEmail,
       role,
     });
-    const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
 
     res.status(201).json({
       id,
-      link: `${frontend}/invite/${id}?sig=${signature}`,
+      link: `${SITE_URL}/invite/${id}?sig=${signature}`,
       signature,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     });
@@ -570,11 +570,10 @@ router.get("/:id/invites", async (req, res) => {
       [req.params.id],
     );
 
-    const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
     res.json(
       rows.map(({ groupId, ...inv }) => ({
         ...inv,
-        link: `${frontend}/invite/${inv.id}?sig=${signInvite({ ...inv, groupId })}`,
+        link: `${SITE_URL}/invite/${inv.id}?sig=${signInvite({ ...inv, groupId })}`,
       })),
     );
   } catch (err) {

@@ -1,6 +1,7 @@
 /*
  * Small client for the VaultShare API. Every request goes to /api/...,
- * which Vite forwards to the Express server during development.
+ * which Vite forwards to the Express server during development; in production
+ * the same server sends the website, so the address is already the right one.
  * It adds the token, turns error answers into ApiError, and calls the
  * "unauthorized" handler when the server says the session has ended. A late
  * answer to a request sent with an older token is ignored: after a password

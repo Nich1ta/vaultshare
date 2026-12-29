@@ -32,6 +32,9 @@ npm run dev     # http://localhost:5173
 
 Vite forwards every `/api` request to the backend on port 5678.
 
+For the production setup, run `npm start` in the main project folder: it builds the app into
+`app/dist/` and Express serves it on the same address as the API.
+
 ## Tests
 
 ```bash

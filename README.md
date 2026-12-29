@@ -98,6 +98,9 @@ Node.js + Express server
 MySQL + file storage on disk (encrypted data only)
 ```
 
+In production the same Express server also sends the built React app, so there is one address
+for everything. In development Vite serves the app and forwards `/api` to Express.
+
 The backend is a single Express server, organized in separate routers.
 Each router could later become its own microservice.
 
@@ -112,9 +115,10 @@ Each router could later become its own microservice.
 
 ```
 vaultshare/
-├── frontend/   # mockups and the React app (all encryption happens here)
-├── backend/    # Node.js + Express REST API
-└── docs/       # design: data model, APIs, architecture
+├── frontend/    # mockups and the React app (all encryption happens here)
+├── backend/     # Node.js + Express REST API, and the server of the built website
+├── docs/        # design: data model, APIs, architecture
+└── package.json # commands for the whole project: setup, build, start
 ```
 
 ---
@@ -130,7 +134,7 @@ vaultshare/
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
 - [x] Backend: account security log
-- [x] Automated API tests (208 tests, see `backend/test/results.md`)
+- [x] Automated API tests (221 tests, see `backend/test/results.md`)
 - [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
 - [x] Frontend tests for expiry dates (7) and for the date filter and sorting (9)
 - [x] React frontend: sign-up, login and account recovery
@@ -140,33 +144,54 @@ vaultshare/
 - [x] React frontend: settings (password change, logout everywhere, account deletion)
 - [x] Favorites: private stars on personal and group files
 - [x] Expiring documents: encrypted expiry dates and reminders in the app
-- [ ] Production setup: Express serving the built frontend, security headers
+- [x] Production setup: Express serves the built frontend, one command and one address
+- [ ] Security headers: helmet and a Content Security Policy
 - [ ] Final report and security documentation
 - [ ] Future work: public share links, folders in groups
 
 ## Running locally
 
-Requirements: Node.js 20+ and MySQL 8+.
+Requirements: Node.js 20.19+ and MySQL 8+.
+
+### Setup (once)
+
+From the main project folder:
 
 ```bash
-cd backend
-cp .env.example .env        # fill in the database password and generate the secrets
-npm install
-mysql -u root -p vaultshare < db/schema.sql
-npm run dev                 # API on http://localhost:5678/api
+npm run setup                          # installs the backend and the frontend
+cp backend/.env.example backend/.env   # fill in the database password and generate the secrets
+mysql -u root -p vaultshare < backend/db/schema.sql
 ```
 
 Generate each secret (`JWT_SECRET`, `INVITE_SECRET`) with `openssl rand -base64 48`.
 
-Then, in a second terminal:
+### Start everything (production setup)
 
 ```bash
-cd frontend/app
-npm install
-npm run dev                 # website on http://localhost:5173
+npm start                   # website and API on http://localhost:5678
 ```
 
-Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography, expiry dates, date filter and sorting).
+This builds the React app, then starts Express, which serves both the website and the API
+on one address. Run it again after changing the frontend.
+
+Browsers allow the Web Crypto API only on `localhost` or over HTTPS, so on a real server
+VaultShare needs HTTPS in front of it. Set `PUBLIC_URL` in `backend/.env` to the public
+address (for example `https://vault.example.com`): invite links are built from it.
+
+### Development
+
+Two terminals, with automatic reload:
+
+```bash
+cd backend && npm run dev         # API on http://localhost:5678/api
+cd frontend/app && npm run dev    # website on http://localhost:5173
+```
+
+Both setups use port 5678, so stop one before starting the other.
+
+### Tests
+
+`npm test` in `backend` (API) and in `frontend/app` (cryptography, expiry dates, date filter and sorting).
 
 ## Related projects
 

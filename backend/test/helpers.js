@@ -38,7 +38,7 @@ function expectStatus(res, expected) {
   if (res.body !== null) answer = JSON.stringify(res.body);
   else if (res.bytes.length) answer = res.bytes.toString("utf8").slice(0, 200);
   fail([
-    `${res.method} /api${res.route}`,
+    `${res.method} ${res.path}`,
     `  expected status: ${expected}`,
     `  received status: ${res.status}`,
     `  server answered: ${answer}`,
@@ -111,10 +111,10 @@ function freePort() {
   });
 }
 
-async function startServer(extraEnv = {}) {
+async function startServer(extraEnv = {}, args = []) {
   const port = await freePort();
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "vaultshare-test-"));
-  const child = spawn(process.execPath, ["server.js"], {
+  const child = spawn(process.execPath, ["server.js", ...args], {
     cwd: BACKEND,
     env: {
       ...process.env,
@@ -151,6 +151,8 @@ async function startServer(extraEnv = {}) {
   });
 
   return {
+    port,
+    siteUrl: `http://127.0.0.1:${port}`,
     url: `http://127.0.0.1:${port}/api`,
     storedFiles: () => fs.readdirSync(uploadDir).sort(),
     stop: () =>
@@ -168,6 +170,7 @@ async function startServer(extraEnv = {}) {
 
 function createClient(baseUrl) {
   async function call(method, route, { token, json, raw, form, headers = {} } = {}) {
+    const path = (baseUrl + route).replace(/^https?:\/\/[^/]+/, "");
     const allHeaders = { ...headers };
     if (token) allHeaders.Authorization = `Bearer ${token}`;
     let body;
@@ -188,14 +191,14 @@ function createClient(baseUrl) {
       bytes = Buffer.from(await res.arrayBuffer());
     } catch (err) {
       fail([
-        `${method} /api${route}`,
+        `${method} ${path}`,
         `  the request failed before the server answered: ${err.cause?.message || err.message}`,
       ]);
     }
     const isJson = (res.headers.get("content-type") || "").includes("application/json");
     return {
       method,
-      route,
+      path,
       status: res.status,
       headers: res.headers,
       bytes,
