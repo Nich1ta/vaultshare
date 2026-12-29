@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { countReminders } from "../expiry.js";
+import { findPeriod, PERIODS } from "../file-lists.js";
 import { createGroup, listGroups, listMyInvitations } from "../groups.js";
 import ClippedText from "./ClippedText.jsx";
 import Dialog from "./Dialog.jsx";
@@ -28,9 +29,12 @@ export default function AppLayout() {
   const [searchParams, setSearchParams] = useSearchParams();
   const onVault = location.pathname === "/vault";
   const query = onVault ? searchParams.get("q") || "" : "";
+  const period = onVault ? findPeriod(searchParams.get("added")).value : "";
   const [groups, setGroups] = useState(null);
   const [invitations, setInvitations] = useState([]);
-  const [reminders, setReminders] = useState(0);
+  const [reminders, setReminders] = useState({ expired: 0, soon: 0 });
+  const [reminderClosed, setReminderClosed] = useState(false);
+  const reminderCount = reminders.expired + reminders.soon;
   const [newGroup, setNewGroup] = useState(null);
   const [creating, setCreating] = useState(false);
   const [showEncryption, setShowEncryption] = useState(false);
@@ -82,9 +86,11 @@ export default function AppLayout() {
     navigate("/login");
   }
 
-  function changeSearch(value) {
-    if (onVault) setSearchParams(value ? { q: value } : {}, { replace: true, state: location.state });
-    else navigate(value ? `/vault?q=${encodeURIComponent(value)}` : "/vault");
+  function changeSearch(changes) {
+    const next = { q: query, added: period, ...changes };
+    const params = new URLSearchParams(Object.entries(next).filter(([, value]) => value));
+    if (onVault) setSearchParams(params, { replace: true, state: location.state });
+    else navigate(`/vault?${params}`);
   }
 
   function closeNewGroup() {
@@ -132,9 +138,9 @@ export default function AppLayout() {
           <NavLink to="/expiring">
             <ClockIcon />
             <span className="nav-label">Expiring</span>
-            {reminders > 0 && (
+            {reminderCount > 0 && (
               <span className="nav-badge warning" title="Expired, or expiring in the next 30 days">
-                {reminders}
+                {reminderCount}
               </span>
             )}
           </NavLink>
@@ -219,17 +225,35 @@ export default function AppLayout() {
               placeholder="Search your files, or #tag..."
               aria-label="Search files"
               value={query}
-              onChange={(event) => changeSearch(event.target.value)}
+              onChange={(event) => changeSearch({ q: event.target.value })}
               onKeyDown={(event) => {
-                if (event.key === "Escape") changeSearch("");
+                if (event.key === "Escape") changeSearch({ q: "" });
               }}
             />
             {query && (
-              <button className="search-clear" aria-label="Clear search" title="Clear search" onClick={() => changeSearch("")}>
+              <button
+                className="search-clear"
+                aria-label="Clear search"
+                title="Clear search"
+                onClick={() => changeSearch({ q: "" })}
+              >
                 <CloseIcon />
               </button>
             )}
           </div>
+          <select
+            className="compact-select"
+            aria-label="Date added"
+            title="Date added"
+            value={period}
+            onChange={(event) => changeSearch({ added: event.target.value })}
+          >
+            {PERIODS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
           <button className="badge secure" title="See what the server sees" onClick={() => setShowEncryption(true)}>
             <LockIcon size={14} />
             End-to-end encrypted
@@ -237,7 +261,17 @@ export default function AppLayout() {
         </header>
 
         <main>
-          <Outlet context={{ setGroups, refreshGroups, invitations, refreshInvitations, refreshReminders }} />
+          <Outlet
+            context={{
+              setGroups,
+              refreshGroups,
+              invitations,
+              refreshInvitations,
+              refreshReminders,
+              reminders: reminderClosed ? null : reminders,
+              closeReminder: () => setReminderClosed(true),
+            }}
+          />
         </main>
       </div>
 

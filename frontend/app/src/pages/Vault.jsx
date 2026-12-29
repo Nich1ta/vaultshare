@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import ClippedText from "../components/ClippedText.jsx";
 import Dialog from "../components/Dialog.jsx";
 import ExpiryDialog from "../components/ExpiryDialog.jsx";
-import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
+import { FileCollection, SortSelect, ViewToggle } from "../components/FileViews.jsx";
 import FolderPicker from "../components/FolderPicker.jsx";
 import ItemMenu from "../components/ItemMenu.jsx";
 import useFavoriteToggle from "../components/useFavoriteToggle.js";
 import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
+import useSortPreference from "../components/useSortPreference.js";
 import useViewPreference from "../components/useViewPreference.js";
-import { PlusIcon, UploadIcon } from "../components/Icons.jsx";
-import { setFileExpiry } from "../expiry.js";
+import { ClockIcon, CloseIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
+import { reminderText, setFileExpiry } from "../expiry.js";
+import { findPeriod, inPeriod, sortItems } from "../file-lists.js";
 import {
   canPreview,
   createFolder,
@@ -43,7 +45,7 @@ import {
 
 export default function Vault() {
   const { session, refreshProfile } = useAuth();
-  const { refreshReminders } = useOutletContext();
+  const { refreshReminders, reminders, closeReminder } = useOutletContext();
   const location = useLocation();
   const navigate = useNavigate();
   const path = location.state?.path ?? [];
@@ -54,6 +56,7 @@ export default function Vault() {
   const [status, setStatus] = useState("");
   const [dialog, setDialog] = useState(null);
   const [view, changeView] = useViewPreference();
+  const [sort, changeSort] = useSortPreference();
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   useLeaveWarning(Boolean(status));
@@ -62,7 +65,8 @@ export default function Vault() {
   const dragDepth = useRef(0);
   const [searchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
-  const searching = query.length > 0;
+  const period = findPeriod(searchParams.get("added"));
+  const searching = query.length > 0 || period.value !== "";
   const [index, setIndex] = useState({ ready: false, folders: [], files: [], error: "" });
 
   const folderId = path.length ? path[path.length - 1].id : null;
@@ -428,15 +432,19 @@ export default function Vault() {
   }
 
   const isEmpty = !data.error && data.folders.length === 0 && data.files.length === 0;
-  const folderResults = searching ? index.folders.filter((folder) => matchesQuery(folder, query)) : [];
-  const fileResults = searching ? index.files.filter((file) => matchesQuery(file, query)) : [];
+  const isResult = (item) => matchesQuery(item, query) && inPeriod(item, period.value);
+  const folderResults = searching ? sortItems(index.folders.filter(isResult), sort) : [];
+  const fileResults = searching ? sortItems(index.files.filter(isResult), sort) : [];
+  const periodText = period.value && `added ${period.value === "year" ? "" : "in the "}${period.label.toLowerCase()}`;
+  const reminder = reminders ? reminderText(reminders) : "";
 
   if (searching) {
     return (
       <div className="vault">
         <div className="toolbar">
           <h2 className="breadcrumb">
-            Results for &ldquo;{query}&rdquo;
+            {query ? <>Results for &ldquo;{query}&rdquo;</> : "Everything"}
+            {periodText && ` ${periodText}`}
             {index.ready && (
               <span className="result-count">
                 {" "}
@@ -446,6 +454,7 @@ export default function Vault() {
             )}
           </h2>
           <div className="toolbar-actions">
+            <SortSelect sort={sort} onChange={changeSort} />
             <ViewToggle view={view} onChange={changeView} />
           </div>
         </div>
@@ -496,7 +505,16 @@ export default function Vault() {
             {!index.error && folderResults.length === 0 && fileResults.length === 0 && (
               <div className="empty-drop">
                 <p className="empty-title">No matches</p>
-                <p>Nothing in your vault has a name or tag containing &ldquo;{query}&rdquo;.</p>
+                <p>
+                  {query ? (
+                    <>
+                      Nothing in your vault{periodText && ` ${periodText}`} has a name or tag containing &ldquo;{query}
+                      &rdquo;.
+                    </>
+                  ) : (
+                    `Nothing in your vault was ${periodText}.`
+                  )}
+                </p>
               </div>
             )}
           </>
@@ -529,6 +547,7 @@ export default function Vault() {
           ))}
         </nav>
         <div className="toolbar-actions">
+          <SortSelect sort={sort} onChange={changeSort} />
           <ViewToggle view={view} onChange={changeView} />
           {newFolderName === null && (
             <button className="secondary with-icon" onClick={() => setNewFolderName("")}>
@@ -543,6 +562,18 @@ export default function Vault() {
           <input ref={fileInput} type="file" multiple hidden onChange={handleFileInput} />
         </div>
       </div>
+
+      {reminder && (
+        <div className="notice warning">
+          <ClockIcon />
+          <p>
+            {reminder} <Link to="/expiring">See expiring documents</Link>
+          </p>
+          <button className="notice-close" aria-label="Close" title="Close" onClick={closeReminder}>
+            <CloseIcon />
+          </button>
+        </div>
+      )}
 
       {newFolderName !== null && (
         <form className="inline-form" onSubmit={submitNewFolder}>
@@ -575,7 +606,7 @@ export default function Vault() {
             <>
               <h3 className="section-label">Folders · {data.folders.length}</h3>
               <div className="grid">
-                {data.folders.map((folder) => (
+                {sortItems(data.folders, sort).map((folder) => (
                   <div className="card folder" key={folder.id}>
                     <button
                       className="card-main"
@@ -601,7 +632,7 @@ export default function Vault() {
             <>
               <h3 className="section-label">Files · {data.files.length}</h3>
               <FileCollection
-                files={data.files}
+                files={sortItems(data.files, sort)}
                 view={view}
                 status={status}
                 onOpen={handleOpen}

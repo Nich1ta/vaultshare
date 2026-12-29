@@ -1,12 +1,13 @@
 /*
  * Shared pieces for showing files: the type badge, the tags, the
- * expiry label, the star, the grid/list toggle, and the file collection itself
+ * expiry label, the star, the grid/list toggle, the sort menu, and the file collection itself
  * in grid or list view. Used by every page that lists files.
  */
 import FileName from "./FileName.jsx";
 import ItemMenu from "./ItemMenu.jsx";
 import { GridIcon, ListIcon, StarIcon } from "./Icons.jsx";
 import { expiryStatus, formatExpiry } from "../expiry.js";
+import { SORTS } from "../file-lists.js";
 import { fileType, formatDate, formatFullDate, formatSize, pathLabel } from "../vault.js";
 
 export function TypeBadge({ file }) {
@@ -68,6 +69,18 @@ export function ViewToggle({ view, onChange }) {
         <ListIcon />
       </button>
     </div>
+  );
+}
+
+export function SortSelect({ sort, onChange }) {
+  return (
+    <select className="compact-select" aria-label="Sort by" title="Sort by" value={sort} onChange={(event) => onChange(event.target.value)}>
+      {SORTS.map(({ value, label }) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </select>
   );
 }
 

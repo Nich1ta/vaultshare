@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as c from "../src/crypto.js";
-import { daysLeft, expiryStatus } from "../src/expiry.js";
+import { countByLevel, daysLeft, expiryStatus, reminderText } from "../src/expiry.js";
 import { openFileWithKey } from "../src/vault.js";
 
 const today = new Date(2026, 11, 27, 23, 30);
@@ -33,6 +33,20 @@ describe("Expiry dates", () => {
     assert.deepEqual(expiryStatus("2026-12-28", today), { level: "soon", label: "Expires tomorrow" });
     assert.deepEqual(expiryStatus("2027-01-26", today), { level: "soon", label: "Expires in 30 days" });
     assert.deepEqual(expiryStatus("2027-01-27", today), { level: "later", label: "Expires 27 Jan 2027" });
+  });
+
+  it("counts the expired and the close ones, not the later ones or the files without a readable date", () => {
+    const files = ["2026-12-26", "2026-12-27", "2027-01-26", "2027-01-27", null].map((expiry) => ({ expiry }));
+    assert.deepEqual(countByLevel(files, today), { expired: 1, soon: 2 });
+    assert.deepEqual(countByLevel([], today), { expired: 0, soon: 0 });
+  });
+
+  it("writes the reminder shown after login", () => {
+    assert.equal(reminderText({ expired: 0, soon: 0 }), "");
+    assert.equal(reminderText({ expired: 0, soon: 1 }), "1 document expires soon.");
+    assert.equal(reminderText({ expired: 0, soon: 2 }), "2 documents expire soon.");
+    assert.equal(reminderText({ expired: 1, soon: 0 }), "1 document has expired.");
+    assert.equal(reminderText({ expired: 2, soon: 1 }), "2 documents have expired, and 1 more expires soon.");
   });
 
   it("opens the encrypted date with the file, and ignores a value that isn't a date", async () => {

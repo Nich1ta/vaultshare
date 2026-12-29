@@ -328,7 +328,8 @@ Errors: `400` both parameters given, `403` group member still waiting for the ke
 `404` folder or group not found (or not yours).
 
 Personal lists never include files uploaded to groups.
-Names and tags are encrypted, so **search and tag filtering happen in the browser** after decrypting.
+Names and tags are encrypted, so **search, tag filtering and sorting happen in the browser** after decrypting.
+The lists arrive in the order the files were added.
 
 ### POST /files
 

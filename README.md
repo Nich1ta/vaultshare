@@ -17,9 +17,10 @@ VaultShare is a web application for storing personal files and sharing them with
 - Files: rename, move, encrypted tags, delete, and duplicate names handled automatically
 - Preview in a new tab for PDFs, images, text, audio and video, decrypted in memory; other types are downloaded
 - Download a whole folder as a `.zip`, built and decrypted in the browser
-- Search by name and `#tag` across the whole vault (in the browser, since names and tags are encrypted)
+- Search by name, `#tag` and date added across the whole vault (in the browser, since names and tags are encrypted)
+- Sorting by name, date or size, in the vault, in groups and in search results
 - Favorites: a star on any file, in the vault or in a group, visible only to the user, and a page that lists them all
-- Expiry dates on documents, encrypted like the tags: a page that groups them into expired, next 30 days and later, and a reminder count in the sidebar; expired files are only marked, never deleted
+- Expiry dates on documents, encrypted like the tags: a page that groups them into expired, next 30 days and later, a reminder count in the sidebar and a line in the vault after login that can be closed; expired files are only marked, never deleted
 - Grid and list views
 - Storage quota (10 GB per user), with personal and group usage shown separately
 - Account recovery with a recovery key, and changing the display name
@@ -130,9 +131,10 @@ vaultshare/
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
 - [x] Backend: account security log
 - [x] Automated API tests (208 tests, see `backend/test/results.md`)
-- [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests, plus 5 for expiry dates)
+- [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
+- [x] Frontend tests for expiry dates (7) and for the date filter and sorting (9)
 - [x] React frontend: sign-up, login and account recovery
-- [x] React frontend: vault (folders, encrypted upload and download, preview, search, zip download)
+- [x] React frontend: vault (folders, encrypted upload and download, preview, search by name, tag and date, sorting, zip download)
 - [x] React frontend: groups, invitations, key handover, shared files, roles, key rotation
 - [x] React frontend: group activity, Activity page, "Save to my vault"
 - [x] React frontend: settings (password change, logout everywhere, account deletion)
@@ -164,7 +166,7 @@ npm install
 npm run dev                 # website on http://localhost:5173
 ```
 
-Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography and expiry dates).
+Tests: `npm test` in `backend` (API) and in `frontend/app` (cryptography, expiry dates, date filter and sorting).
 
 ## Related projects
 

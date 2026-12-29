@@ -5,7 +5,7 @@ import Avatar from "../components/Avatar.jsx";
 import ClippedText from "../components/ClippedText.jsx";
 import ExpiryDialog from "../components/ExpiryDialog.jsx";
 import { ConfirmDialog, RenameDialog, TagsDialog } from "../components/FileDialogs.jsx";
-import { FileCollection, ViewToggle } from "../components/FileViews.jsx";
+import { FileCollection, SortSelect, ViewToggle } from "../components/FileViews.jsx";
 import GroupActivity from "../components/GroupActivity.jsx";
 import { CloseIcon, LockIcon, PlusIcon, UploadIcon } from "../components/Icons.jsx";
 import InviteDialog from "../components/InviteDialog.jsx";
@@ -14,9 +14,11 @@ import SaveToVaultDialog from "../components/SaveToVaultDialog.jsx";
 import useFavoriteToggle from "../components/useFavoriteToggle.js";
 import useFileOpener from "../components/useFileOpener.js";
 import useLeaveWarning from "../components/useLeaveWarning.js";
+import useSortPreference from "../components/useSortPreference.js";
 import useViewPreference from "../components/useViewPreference.js";
 import VaultPicker from "../components/VaultPicker.jsx";
 import { setFileExpiry } from "../expiry.js";
+import { sortItems } from "../file-lists.js";
 import {
   cancelInvite,
   changeRole,
@@ -75,6 +77,7 @@ export default function Group() {
   const { setGroups, refreshReminders } = useOutletContext();
   const navigate = useNavigate();
   const [view, changeView] = useViewPreference();
+  const [sort, changeSort] = useSortPreference();
   const [state, setState] = useState({ key: null, group: null, files: [], invites: [], error: "" });
   const [handedOver, setHandedOver] = useState([]);
   const [keyReplaced, setKeyReplaced] = useState(false);
@@ -339,6 +342,7 @@ export default function Group() {
           </p>
         </div>
         <div className="toolbar-actions">
+          {active && <SortSelect sort={sort} onChange={changeSort} />}
           {active && <ViewToggle view={view} onChange={changeView} />}
           {manager && (
             <button className="secondary with-icon" onClick={() => setDialog({ action: "invite" })}>
@@ -444,7 +448,7 @@ export default function Group() {
               )}
               {files.length > 0 ? (
                 <FileCollection
-                  files={shownFiles.map((file) => ({ ...file, uploader: uploaderName(file) }))}
+                  files={sortItems(shownFiles, sort).map((file) => ({ ...file, uploader: uploaderName(file) }))}
                   view={view}
                   status={status}
                   onOpen={handleOpen}

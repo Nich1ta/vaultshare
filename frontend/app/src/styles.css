@@ -2006,3 +2006,14 @@ select {
   gap: 0 24px;
   align-items: start;
 }
+
+.compact-select {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.notice a {
+  color: inherit;
+  font-weight: 600;
+}

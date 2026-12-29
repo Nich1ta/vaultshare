@@ -28,7 +28,7 @@ and the qualities it must have (non-functional requirements).
 - FR11. The user can create a group and becomes its owner.
 - FR12. An owner or admin can invite new members with an invite link.
 - FR13. An owner or admin can change a member's role (owner, admin, member, read-only) and remove members.
-- FR14. Members can upload and download files in the group's shared folders; read-only members can only download.
+- FR14. Members can upload and download the group's shared files, and organize them with tags; read-only members can only download.
 - FR15. Members can see the group's activity: uploads, new members, removals and role changes.
 
 ### Sharing
@@ -64,4 +64,5 @@ and the qualities it must have (non-functional requirements).
 - **Future work (not planned for the exam):** FR16 (public share links)
 
 FR5 (preview), FR7 (search by name, tag and date) and FR9 (expiry reminders) run in the browser, because
-names, tags and expiry dates are encrypted and the server can't read them.
+names, tags and expiry dates are encrypted and the server can't read them. The date used by the search is the
+day a file was added: the server knows it, but the filter runs in the browser together with the rest of the search.

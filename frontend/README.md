@@ -13,6 +13,7 @@ VaultShare web interface.
 - `account.js`: sign-up, login, account recovery, password change and account deletion, built on `crypto.js`
 - `vault.js`, `groups.js`, `favorites.js`, `activity.js`: files and folders, groups, favorites, and activity, built on `api.js` and `crypto.js`
 - `expiry.js`, `located-files.js`: expiry dates and reminders, lists that mix personal and group files
+- `file-lists.js`: the date filter of the search, and sorting
 - `api.js`: client for the backend API (token, errors, automatic logout on `401`)
 - `auth/`: the session, kept **in memory only** (never in `localStorage`)
 - `components/`: layout, route protection, recovery key screen, server status
@@ -37,4 +38,4 @@ Vite forwards every `/api` request to the backend on port 5678.
 npm test
 ```
 
-Tests for `crypto.js` and `expiry.js`, run in Node, which has the same Web Crypto API as the browser.
+Tests for `crypto.js`, `expiry.js` and `file-lists.js`, run in Node, which has the same Web Crypto API as the browser.

@@ -62,6 +62,7 @@ async function connect() {
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: TEST_DB,
+      allowPublicKeyRetrieval: ["localhost", "127.0.0.1"].includes(process.env.DB_HOST),
       multipleStatements: true,
     });
   } catch (err) {

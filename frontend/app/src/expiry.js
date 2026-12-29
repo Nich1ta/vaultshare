@@ -45,7 +45,24 @@ export async function listExpiring(session) {
   return openLocatedFiles(session, await api("/files/expiring"));
 }
 
+export function countByLevel(files, today) {
+  const counts = { expired: 0, soon: 0 };
+  for (const file of files) {
+    const level = file.expiry && expiryStatus(file.expiry, today).level;
+    if (level in counts) counts[level]++;
+  }
+  return counts;
+}
+
+export function reminderText({ expired, soon }) {
+  const documents = (count) => `${count} document${count === 1 ? "" : "s"}`;
+  const expiring = soon === 1 ? "expires soon" : "expire soon";
+  const past = `${documents(expired)} ${expired === 1 ? "has" : "have"} expired`;
+  if (expired && soon) return `${past}, and ${soon} more ${expiring}.`;
+  if (expired) return `${past}.`;
+  return soon ? `${documents(soon)} ${expiring}.` : "";
+}
+
 export async function countReminders(session) {
-  const files = await openFiles(session, await api("/files/expiring"));
-  return files.filter((file) => file.expiry && daysLeft(file.expiry) <= REMINDER_DAYS).length;
+  return countByLevel(await openFiles(session, await api("/files/expiring")));
 }
