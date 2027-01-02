@@ -3,7 +3,8 @@
  * favorites. Files that are safe to preview open in a new tab, the others are
  * downloaded. Progress and errors go to the page through the two setters.
  */
-import { canPreview, downloadFile, saveBlob, showInTab } from "../vault.js";
+import { showInTab } from "../preview.js";
+import { canPreview, downloadFile, saveBlob } from "../vault.js";
 
 export default function useFileOpener(setStatus, setError) {
   async function handleDownload(file) {

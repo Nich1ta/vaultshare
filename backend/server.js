@@ -3,6 +3,7 @@ const cors = require("cors");
 const pool = require("./db");
 const requireAuth = require("./middleware/auth");
 const { apiLimiter } = require("./middleware/rate-limit");
+const securityHeaders = require("./middleware/security-headers");
 const { SERVES_FRONTEND, SITE_URL, isBuilt, siteRouter } = require("./site");
 
 for (const name of ["JWT_SECRET", "INVITE_SECRET"]) {
@@ -21,6 +22,7 @@ const app = express();
 const PORT = process.env.PORT || 5678;
 
 app.disable("x-powered-by");
+app.use(securityHeaders);
 app.use(cors({ origin: SITE_URL }));
 app.use("/api", apiLimiter);
 app.put("/api/groups/:id/keys", requireAuth, express.json({ limit: "3mb" }));

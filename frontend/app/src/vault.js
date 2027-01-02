@@ -266,12 +266,6 @@ export function canPreview(file) {
   return PREVIEWABLE_TYPES.has(file.mimeType);
 }
 
-export function showInTab(blob, file, tab) {
-  const url = URL.createObjectURL(new Blob([blob], { type: file.mimeType }));
-  tab.location.href = url;
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 export function safeFileName(name) {
   const cleaned = Array.from(name, (char) =>
     char.charCodeAt(0) < 32 || '/\\:*?"<>|'.includes(char) ? "_" : char,

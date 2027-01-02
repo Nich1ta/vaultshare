@@ -15,6 +15,7 @@ The full list of endpoints is in [`docs/api.md`](../docs/api.md).
 - `routes/invites.js`: accepting an invite
 - `routes/activity.js`: events of all my groups, account security log
 - `middleware/auth.js`: checks the JWT on protected routes
+- `middleware/security-headers.js`: helmet and the Content Security Policy
 - `middleware/rate-limit.js`: rate limits for login, sign-up and the whole API
 - `storage.js`: where the encrypted files are stored on disk
 - `invite-signature.js`: HMAC signatures of invite links

@@ -13,6 +13,19 @@
 - Resources that belong to someone else answer `404`, exactly like resources that
   don't exist, so an attacker can't tell them apart (prevents IDOR / enumeration).
 
+### Security headers
+
+Every answer carries the headers set by helmet, including a Content Security Policy:
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';
+img-src 'self' blob:; media-src blob:; base-uri 'none'; form-action 'none';
+frame-ancestors 'none'
+```
+
+`Strict-Transport-Security` and `upgrade-insecure-requests` are added only when `PUBLIC_URL`
+starts with `https://`.
+
 ### Status codes
 
 | Code                    | Meaning                                                                                    |

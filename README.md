@@ -77,6 +77,8 @@ Private keys are kept in memory as non-extractable keys and are never sent to th
 
 Other measures: permissions checked server-side on every request, group key rotation when a member leaves, rate limiting, request size limits, a group activity log and an account security log recorded by the server, and preview restricted to safe file types (no HTML or SVG), so a malicious file can't run scripts in the app.
 
+In the production setup every answer also carries security headers, set with **helmet**. The Content Security Policy starts from `default-src 'none'` and allows only the app's own scripts, styles and API, plus `blob:` images and media (the files decrypted in the browser). There are no `unsafe-inline` or `unsafe-eval` exceptions, so injected code doesn't run and the page can't send data to another site. In development the page comes from Vite, which needs inline scripts, so the policy applies only to the production setup.
+
 ---
 
 ## Architecture
@@ -134,7 +136,7 @@ vaultshare/
 - [x] Backend: group key rotation when a member leaves
 - [x] Backend: password change, logout everywhere, account deletion, ownership transfer
 - [x] Backend: account security log
-- [x] Automated API tests (221 tests, see `backend/test/results.md`)
+- [x] Automated API tests (227 tests, see `backend/test/results.md`)
 - [x] Web Crypto module: key derivation, key pairs, recovery key, files, group keys (34 tests)
 - [x] Frontend tests for expiry dates (7) and for the date filter and sorting (9)
 - [x] React frontend: sign-up, login and account recovery
@@ -145,13 +147,13 @@ vaultshare/
 - [x] Favorites: private stars on personal and group files
 - [x] Expiring documents: encrypted expiry dates and reminders in the app
 - [x] Production setup: Express serves the built frontend, one command and one address
-- [ ] Security headers: helmet and a Content Security Policy
+- [x] Security headers: helmet and a strict Content Security Policy
 - [ ] Final report and security documentation
 - [ ] Future work: public share links, folders in groups
 
 ## Running locally
 
-Requirements: Node.js 20.19+ and MySQL 8+.
+Requirements: Node.js 22.12+ and MySQL 8+.
 
 ### Setup (once)
 
